@@ -14,7 +14,7 @@ import subprocess
 import threading
 import time
 import urllib.request
-from collections import Counter, defaultdict
+from collections import Counter, defaultdict, deque
 from datetime import datetime
 from urllib.parse import urlencode, urlsplit
 
@@ -24,8 +24,8 @@ import alerts
 from alerts import FaceMonitor, MotionGate, NotifyPolicy, ZoneMonitor, clock
 from common import GO2RTC_API, IMAGES_DIR, RTSP_HOST, go2rtc_sources, connect, get_settings, init_db, notify_matrix
 from notify import Notifier
-from plates import plate_key, plate_tail
-from recognizer import PlateReader, StreamGrabber, iou, vehicle_regions
+from plates import normalize_plate, plate_key, plate_tail
+from recognizer import FAST_SURE, PlateFollower, PlateReader, StreamGrabber, iou, vehicle_regions
 from visits import VisitTracker
 
 INTERVAL = float(os.environ.get("LPR_INTERVAL", 0.5))            # giây giữa 2 vòng xử lý
@@ -33,6 +33,7 @@ MIN_SCORE = float(os.environ.get("LPR_MIN_SCORE", 0.7))          # ngưỡng tin
 VOTES = int(os.environ.get("LPR_VOTES", 3))                      # số lần đọc trùng để xác nhận
 VOTE_WINDOW = float(os.environ.get("LPR_VOTE_WINDOW", 15))
 SIGHTING_GAP = float(os.environ.get("LPR_SIGHTING_GAP", 120))    # mất dấu quá lâu -> lần xuất hiện mới
+DUP_SECS = float(os.environ.get("LPR_DUP_SECS", 10))       # biển lệch 1–2 ký tự trong chừng này giây = cùng xe vừa ghi
 RETENTION_DAYS = float(os.environ.get("LPR_RETENTION_DAYS", 30))
 MAX_IMAGES_MB = float(os.environ.get("LPR_MAX_IMAGES_MB", 1000))
 CLEANUP_BATCH = 100      # số bản ghi xoá mỗi lần commit khi dọn dữ liệu cũ (giữ khoá ghi ngắn)
@@ -49,10 +50,44 @@ PRIORITY_CAMS: dict[str, int | None] = {}
 for _item in filter(None, os.environ.get("LPR_PRIORITY_CAMS", "").split(",")):
     _cam, _, _weight = _item.strip().partition(":")
     PRIORITY_CAMS[_cam] = max(1, int(_weight)) if _weight.strip().isdigit() else None
+# thấy biển mới: camera đó được xử lý liên tục (xen giữa các camera cũng đang có biển) trong BURST_SECS giây kể từ lúc
+# biển xuất hiện, để xe chạy nhanh (qua khung ~1,5 s) được đọc nhiều khung thay vì 1; tối đa BURST_MAX khung thêm mỗi vòng
+# để các camera khác không bị bỏ đói khi đường đông. LPR_BURST_SECS=0 = tắt.
+BURST_SECS = float(os.environ.get("LPR_BURST_SECS", 2.0))
+BURST_MAX = int(os.environ.get("LPR_BURST_MAX", 15))
+# vùng nhỏ có gửi báo (≤ ZONE_BURST_AREA khung hình): người / xe đi qua chỉ trong vùng 1–2 s, nên thấy đối tượng đúng loại
+# trong hoặc sát vùng (trong giờ báo) thì camera cũng được xử lý liên tục ZONE_BURST_SECS giây. 0 = tắt.
+ZONE_BURST_SECS = float(os.environ.get("LPR_ZONE_BURST_SECS", 2.0))
+ZONE_BURST_AREA = float(os.environ.get("LPR_ZONE_BURST_AREA", 0.06))
+# chạy song song nhiều worker, mỗi worker một nhóm camera (vòng xử lý là tuần tự nên một worker chỉ dùng ~1 nhân CPU):
+# LPR_WORKER_CAMS = chỉ xử lý các camera này; LPR_WORKER_SKIP = bỏ các camera này (worker chính, nhận mọi camera còn lại
+# kể cả camera mới thêm). LPR_WORKER_PRIMARY=0: worker phụ, không dọn dữ liệu cũ (chỉ worker chính làm).
+WORKER_CAMS = set(filter(None, os.environ.get("LPR_WORKER_CAMS", "").split(",")))
+WORKER_SKIP = set(filter(None, os.environ.get("LPR_WORKER_SKIP", "").split(",")))
+WORKER_PRIMARY = os.environ.get("LPR_WORKER_PRIMARY", "1") != "0"
+WORKER_NAME = os.environ.get("LPR_WORKER_NAME", "")
+RESTART_STAMP = IMAGES_DIR.parent / ".go2rtc_restart"   # lúc worker nào đó khởi động lại go2rtc gần nhất
 # xe đỗ đã biết biển thì không đọc lại (ParkedCars)
 PARKED_RECENT = 300   # biển đã biết phải được thấy ở chỗ đó trong chừng này giây gần đây
 PARKED_STAY = 60      # lần xuất hiện OCR xác nhận kéo dài từ chừng này mới tính là xe đỗ
 PARKED_LOST = 20      # các khung đã xử lý không còn thấy xe đúng chỗ quá lâu (và ít nhất 3 khung) = xe đã đi
+# bám biển (PlateFollower) ở các camera này: thấy biển thì đọc tiếp biển đó ở các khung camera giữ lại trong lúc worker
+# còn bận khung trước, so khớp ảnh + bộ đọc biển VN chỉ vài chục ms mỗi khung thay vì ~1 s một khung đầy đủ. Xe máy chạy
+# qua chỉ đọc được biển trong khoảng nửa giây: trước đây chỉ kịp 1–2 khung, không đủ VOTES lần đọc trùng.
+FOLLOW_CAMS = set(filter(None, os.environ.get("LPR_FOLLOW_CAMS", "").split(",")))
+FOLLOW_SECS = float(os.environ.get("LPR_FOLLOW_SECS", 2.5))     # bám tối đa chừng này giây kể từ lúc thấy biển
+FOLLOW_BUFFER = int(os.environ.get("LPR_FOLLOW_BUFFER", 15))    # số frame camera giữ lại (RAM ~6 MB / frame 1080p)
+FOLLOW_STRIDE = int(os.environ.get("LPR_FOLLOW_STRIDE", 2))     # cứ chừng này frame giữ 1 (20 fps / 2 = 10 khung/s)
+FOLLOW_MIN_WIDTH = 30                                            # biển nhỏ hơn (px, kể cả lề) thì thôi bám
+# gộp phiếu theo từng ký tự trong một lần biển đi qua (các camera này): mỗi khung bộ đọc biển VN chỉ chắc 0.4–0.7 và đọc
+# lệch mỗi lần một ký tự khác, nhưng chọn từng ký tự theo đa số (có trọng số độ tin cậy) thì ra đúng biển. Xác nhận khi
+# biển đa số được đọc ra y hệt ít nhất CONSENSUS_EXACT lần và chiếm ít nhất CONSENSUS_SHARE số lần đọc đúng dạng.
+CONSENSUS_CAMS = set(filter(None, os.environ.get("LPR_CONSENSUS_CAMS", "").split(",")))
+VOTE_MIN = float(os.environ.get("LPR_VOTE_MIN", 0.5))
+CONSENSUS_EXACT = int(os.environ.get("LPR_CONSENSUS_EXACT", 3))
+CONSENSUS_SHARE = float(os.environ.get("LPR_CONSENSUS_SHARE", 0.3))
+READ_LOG = os.environ.get("LPR_READ_LOG", "")  # ghi mọi lần đọc biển ra file (JSON mỗi dòng) để đánh giá cách gộp phiếu
+READ_CROPS = os.environ.get("LPR_READ_CROPS", "")  # kèm READ_LOG: lưu ảnh biển của mọi lần đọc vào thư mục này (làm dữ liệu train)
 
 
 class Track:
@@ -70,19 +105,28 @@ class Track:
         self.reads = 0
         self.best = None  # (score, frame, bbox, raw) của lần đọc rõ nhất
         self.sighting_id = None
+        self.fast = set()  # các biển do bộ đọc biển VN đọc ra (để ghi bộ đọc nào đã chốt)
 
     @property
     def plate(self):
         return self.votes.most_common(1)[0][0]
 
     def matches(self, plate, bbox):
-        return iou(self.bbox, bbox) > 0.3 or plate_tail(plate) in self.tails
+        if plate_tail(plate) in self.tails:
+            return True
+        # cùng chỗ (xe đỗ, OCR đọc lệch vài ký tự) — nhưng đuôi số khác hẳn là xe khác vừa đi qua đúng chỗ đó
+        tail, mine = plate_tail(plate), plate_tail(self.plate)
+        return iou(self.bbox, bbox) > 0.3 and len(tail) == len(mine) and sum(a != b for a, b in zip(tail, mine)) <= 2
 
-    def add(self, plate, score, bbox, raw, frame, now):
-        self.votes[plate] += 1
-        self.tails[plate_tail(plate)] += 1
+    def add(self, plate, score, bbox, raw, frame, now, src="ocr"):
+        # bộ đọc biển VN đọc rất chắc: tính bằng VOTES lần đọc trùng (xác nhận ngay, và thắng các lần OCR đọc lệch)
+        w = VOTES if src == "sure" else 1
+        if src != "ocr":
+            self.fast.add(plate)
+        self.votes[plate] += w
+        self.tails[plate_tail(plate)] += w
         self.bbox, self.last_seen = bbox, now
-        self.reads += 1
+        self.reads += w
         improved = self.best is None or score > self.best[0] + 0.02
         if improved:
             self.best = (score, frame, bbox, raw)
@@ -104,6 +148,8 @@ class PlatePass:
         self.best = None      # (diện tích, frame, bbox, raw, score)
         self.saved = False
         self.on_vehicle = False  # thấy biển nằm trên xe YOLO phát hiện được (không phải biển hiệu, vật giống biển)
+        self.votes = []          # (biển không dấu, tin cậy, bộ đọc) các lần đọc đúng dạng biển, tin cậy ≥ VOTE_MIN
+        self.best_read = None    # (tin cậy, frame, bbox, raw) lần đọc đúng dạng rõ nhất, làm ảnh khi gộp phiếu xác nhận
 
     def near(self, bbox, now):
         if now - self.last_seen > self.GAP:
@@ -127,10 +173,40 @@ class PlatePass:
     def confirmed(self):
         return any(t.sighting_id is not None for t in self.tracks)
 
+    def vote(self, plate, score, frame, bbox, raw, src):
+        self.votes.append((plate_key(plate), score, src))
+        if self.best_read is None or score > self.best_read[0]:
+            self.best_read = (score, frame, bbox, raw)
+
+    def consensus(self):
+        """Biển chọn theo đa số từng ký tự trong các lần đọc cùng độ dài: (biển, số lần đọc y hệt, số lần đọc cùng độ
+        dài, có lần nào do bộ đọc biển VN đọc ra), hoặc None."""
+        return consensus(self.votes)
+
     @property
     def worth_reading(self):
         # xe chạy nhanh có thể chỉ kịp bắt được 1 khung: vẫn gửi AI nếu biển nằm trên xe
         return self.hits >= 2 or self.on_vehicle
+
+
+def consensus(votes):
+    """votes: [(biển không dấu, tin cậy, bộ đọc)]. Xem PlatePass.consensus."""
+    groups = defaultdict(list)
+    for key, score, src in votes:
+        groups[len(key)].append((key, score, src))
+    if not groups:
+        return None
+    group = max(groups.values(), key=lambda g: sum(s for _, s, _ in g))
+    weights = [defaultdict(float) for _ in group[0][0]]
+    for key, score, _ in group:
+        for w, ch in zip(weights, key):
+            w[ch] += score
+    key = "".join(max(w, key=w.get) for w in weights)
+    plate = normalize_plate(key)
+    if plate is None:
+        return None
+    same = [src for k, _, src in group if k == key]
+    return plate, len(same), len(group), any(src != "ocr" for src in same)
 
 
 class ParkedCars:
@@ -232,13 +308,14 @@ class ParkedCars:
         return any(k["car"] is not None and iou(k["bbox"], bbox) > 0.4 for k in self.known[cam])
 
 
-def scan_regions(scanned, dets, frame, now, skip=()):
+def scan_regions(scanned, dets, frame, now, skip=(), fresh=False):
     """Vùng quanh xe cần tìm biển trong khung này; bỏ qua xe đứng yên vừa quét chưa lâu và vùng trong skip.
-    scanned: [(vùng, lúc quét)] của camera, được cập nhật tại chỗ."""
+    scanned: [(vùng, lúc quét)] của camera, được cập nhật tại chỗ. fresh: camera đang được xử lý liên tục vì vừa thấy
+    biển mới, các khung cách nhau rất ngắn nên xe đang chạy trông như đứng yên: quét lại mọi xe."""
     scanned[:] = [(r, t) for r, t in scanned if now - t < STATIC_RESCAN]
     regions = []
     for r in vehicle_regions(dets, frame.shape):
-        if any(iou(r, old) > 0.8 for old, _ in scanned) or any(iou(r, s) > 0.8 for s in skip):
+        if (not fresh and any(iou(r, old) > 0.8 for old, _ in scanned)) or any(iou(r, s) > 0.8 for s in skip):
             continue
         regions.append(r)
         scanned.append((r, now))
@@ -261,6 +338,40 @@ def frame_order(cams):
         credit[best] -= total
         order.append(best)
     return order
+
+
+def new_grabber(cam):
+    return StreamGrabber(cam, f"rtsp://{RTSP_HOST}/{cam}", FOLLOW_BUFFER if cam in FOLLOW_CAMS else 0, FOLLOW_STRIDE)
+
+
+def mine(cam) -> bool:
+    """Camera này do worker này xử lý (chạy nhiều worker song song, mỗi worker một nhóm camera)."""
+    return (cam in WORKER_CAMS) if WORKER_CAMS else cam not in WORKER_SKIP
+
+
+def in_hours(start: str, end: str, now: float) -> bool:
+    """Giờ báo của vùng ("HH:MM", trống = cả ngày; end < start = qua đêm)."""
+    if not start or not end:
+        return True
+    t = datetime.fromtimestamp(now).strftime("%H:%M")
+    return start <= t < end if start <= end else (t >= start or t < end)
+
+
+def zone_burst(zones, cam, dets, shape, now) -> bool:
+    """Có đối tượng đúng loại trong hoặc sát (nới 1/4 kích thước vùng) một vùng nhỏ đang gửi báo."""
+    h, w = shape[:2]
+    for z in zones.zones.get(cam, []):
+        if z.get("virtual") or not z["notify"] or not in_hours(z["start_time"], z["end_time"], now):
+            continue
+        if cv2.contourArea(z["points"]) > ZONE_BURST_AREA:
+            continue
+        pts = z["points"] * [w, h]
+        (x1, y1), (x2, y2) = pts.min(0), pts.max(0)
+        mx, my = (x2 - x1) / 4, (y2 - y1) / 4
+        for group, _, (bx1, by1, bx2, by2) in dets:
+            if group in z["classes"] and bx1 < x2 + mx and bx2 > x1 - mx and by1 < y2 + my and by2 > y1 - my:
+                return True
+    return False
 
 
 def save_candidate(conn, cam, p):
@@ -317,8 +428,9 @@ def confirm(conn, cam, t, now):
     plate_img, frame_img = save_images(cam, plate, frame, bbox)
     cur = conn.execute(
         "INSERT INTO sightings(plate, camera, first_seen, last_seen, reads, ocr_score, raw_text,"
-        " plate_img, frame_img, bbox) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-        (plate, cam, now, now, t.reads, score, raw, plate_img, frame_img, json.dumps(bbox)),
+        " plate_img, frame_img, bbox, reader) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        (plate, cam, now, now, t.reads, score, raw, plate_img, frame_img, json.dumps(bbox),
+         "fast" if plate in t.fast else "ocr"),
     )
     conn.commit()
     t.sighting_id = cur.lastrowid
@@ -486,11 +598,23 @@ class Go2rtcWatchdog:
             return done
         if restart_wait:
             return []
+        # nhiều worker song song: worker khác vừa khởi động lại go2rtc thì chờ, không khởi động lại dồn dập
+        try:
+            other = RESTART_STAMP.stat().st_mtime
+        except OSError:
+            other = 0.0
+        if now - other < 600:
+            self.last_restart = max(self.last_restart, other)
+            return []
         print(f"[watchdog] {', '.join(alive)} mất hình > {self.STALL}s, khởi động lại go2rtc", flush=True)
         if self.last_restart:
             self.backoff = min(self.backoff * 2, 7200.0)
         self.last_restart = now
         self.reset_at.clear()
+        try:
+            RESTART_STAMP.touch()
+        except OSError:
+            pass
         subprocess.run(["systemctl", "--user", "restart", "go2rtc"], timeout=60, check=False)
         return []
 
@@ -515,11 +639,114 @@ def main():
     last_full_scan = defaultdict(float)
     last_frame_id = defaultdict(int)
     fps_counter = Counter()
+    burst_until = {}                                     # camera -> xử lý liên tục tới lúc này (vừa thấy biển mới)
     next_camera_sync = next_status = next_cleanup = 0.0
     cleaner = None
     watchdog = Go2rtcWatchdog()
     p2p_cams = {}
-    print("Worker đã chạy", flush=True)
+    def on_read(cam, p, plate, score, bbox, raw, src, frame, now, on_vehicle, kind):
+        """Một lần thấy biển (khung đầy đủ hay khung bám biển) thuộc lần đi qua p."""
+        p.add(bbox, raw, score, frame, now, on_vehicle)
+        if read_log is not None:
+            item = {"t": round(now, 3), "cam": cam, "pass": f"{id(p):x}-{p.start:.2f}", "plate": plate, "score": round(score, 3),
+                    "bbox": [int(v) for v in bbox], "raw": raw, "src": src, "kind": kind}
+            if READ_CROPS:
+                item["crop"] = f"{cam}_{now:.3f}_{int(bbox[0])}_{int(bbox[1])}.jpg"
+                cv2.imwrite(os.path.join(READ_CROPS, item["crop"]), frame[int(bbox[1]):int(bbox[3]), int(bbox[0]):int(bbox[2])],
+                            [cv2.IMWRITE_JPEG_QUALITY, 95])
+            read_log.write(json.dumps(item) + "\n")
+        if plate is None:
+            return
+        if score >= MIN_SCORE:
+            t = next((t for t in tracks[cam] if t.matches(plate, bbox)), None)
+            if t is None:
+                t = Track(now)
+                tracks[cam].append(t)
+            if t not in p.tracks:
+                p.tracks.append(t)
+            improved = t.add(plate, score, bbox, raw, frame, now, src)
+            if t.sighting_id is None and t.reads >= VOTES:
+                if not absorb(cam, p, t, now):
+                    announce(cam, t, now, confirm(conn, cam, t, now))
+            elif t.sighting_id is not None and improved:
+                update_images(conn, cam, t)
+        if cam in CONSENSUS_CAMS and score >= VOTE_MIN:
+            p.vote(plate, score, frame, bbox, raw, src)
+            c = None if p.confirmed else p.consensus()
+            if c and c[1] >= CONSENSUS_EXACT and c[1] >= CONSENSUS_SHARE * c[2]:
+                # xác nhận theo đa số từng ký tự: track mới mang biển đa số, các lần đọc sau cùng đuôi số sẽ nhập vào
+                cplate, same, total, fast = c
+                t = Track(now)
+                t.votes[cplate] = t.tails[plate_tail(cplate)] = same
+                t.reads, t.bbox, t.best = total, bbox, p.best_read
+                if fast:
+                    t.fast.add(cplate)
+                tracks[cam].append(t)
+                p.tracks.append(t)
+                print(f"{datetime.now():%H:%M:%S}  {cam:<8}  gộp phiếu: {cplate} ({same}/{total} lần đọc y hệt)", flush=True)
+                if not absorb(cam, p, t, now):
+                    announce(cam, t, now, confirm(conn, cam, t, now))
+
+    def absorb(cam, p, t, now):
+        """Track sắp xác nhận nhưng vài giây trước vừa xác nhận một biển lệch 1–2 ký tự (cùng xe, OCR đọc lệch,
+        vị trí đổi nên không khớp track cũ): nhập vào track cũ thay vì ghi thêm một lần xuất hiện."""
+        key = plate_key(t.plate)
+        old = next((o for o in tracks[cam] if o is not t and o.sighting_id is not None and now - o.last_seen < DUP_SECS
+                    and len(k := plate_key(o.plate)) == len(key) and sum(a != b for a, b in zip(k, key)) <= 2), None)
+        if old is None:
+            return False
+        print(f"{datetime.now():%H:%M:%S}  {cam:<8}  {t.plate} lệch nhẹ so với {old.plate} vừa ghi → cùng xe, nhập vào", flush=True)
+        old.votes.update(t.votes)
+        old.tails.update(t.tails)
+        old.reads += t.reads
+        old.fast |= t.fast
+        old.bbox, old.last_seen = t.bbox, max(old.last_seen, t.last_seen)
+        if t.best and t.best[1] is not None and (old.best is None or t.best[0] > old.best[0] + 0.02):
+            old.best = t.best
+            update_images(conn, cam, old)
+        tracks[cam].remove(t)
+        p.tracks = [old if x is t else x for x in p.tracks]
+        if old not in p.tracks:
+            p.tracks.append(old)
+        return True
+
+    def announce(cam, t, now, frame_img):
+        if frame_img and plate_key(t.plate) in watch_plates:
+            policy.send(cam, "watch", ("watch", cam, plate_key(t.plate)), now,
+                        f"🚗 {t.plate} – {camera_names.get(cam, cam)}\n{clock(now)}", IMAGES_DIR / frame_img)
+
+    def follow(cam, g, fid, frame, now, hit):
+        """Bám các biển vừa thấy ở khung fid qua những frame camera giữ lại sau đó, tới khi bắt kịp hiện tại, biển đã
+        xác nhận, mất dấu hay quá FOLLOW_SECS. Trả id frame cuối đã xử lý."""
+        followers = {p: PlateFollower(frame, bbox, now) for p, bbox in hit.items()
+                     if not p.confirmed and now - p.start < FOLLOW_SECS}
+        last, idle = fid, time.time()
+        while followers:
+            items = g.frames_after(last)
+            if not items:
+                if time.time() - idle > 0.3:
+                    break
+                time.sleep(0.01)
+                continue
+            idle = time.time()
+            for fid2, ts, f2 in items:
+                last = fid2
+                for p, fo in list(followers.items()):
+                    box = fo.step(f2, ts) if not p.confirmed and ts - p.start < FOLLOW_SECS else None
+                    if box is not None and (box[2] - box[0] < FOLLOW_MIN_WIDTH or fo.still):
+                        box = None  # biển đã đi xa (quá nhỏ) hay đứng yên: thôi bám, dành thời gian cho xe khác
+                    res = reader.read_box(f2, box) if box is not None else None
+                    if res is None:
+                        del followers[p]
+                        continue
+                    on_read(cam, p, *res, f2, ts, True, "follow")
+                if not followers:
+                    break
+        return last
+
+    read_log = open(READ_LOG, "a", buffering=1) if READ_LOG else None
+    print(f"Worker {WORKER_NAME} đã chạy" + (f" (chỉ {', '.join(sorted(WORKER_CAMS))})" if WORKER_CAMS else "")
+          + (f" (bỏ {', '.join(sorted(WORKER_SKIP))})" if WORKER_SKIP else ""), flush=True)
 
     while True:
         try:
@@ -528,9 +755,9 @@ def main():
             if now >= next_camera_sync:  # bật/tắt camera và tính năng theo cấu hình trên web
                 cams = conn.execute("SELECT id, name, lpr_enabled, face_enabled, track_enabled FROM cameras").fetchall()
                 camera_names.update({r["id"]: r["name"] for r in cams})
-                lpr_cams = {r["id"] for r in cams if r["lpr_enabled"]}
-                face_cams = {r["id"] for r in cams if r["face_enabled"]}
-                track_cams = {r["id"] for r in cams if r["track_enabled"]}
+                lpr_cams = {r["id"] for r in cams if r["lpr_enabled"] and mine(r["id"])}
+                face_cams = {r["id"] for r in cams if r["face_enabled"] and mine(r["id"])}
+                track_cams = {r["id"] for r in cams if r["track_enabled"] and mine(r["id"])}
                 settings = get_settings(conn)
                 notifier.settings = settings
                 # chu kỳ quét định kỳ khi không có chuyển động, chỉnh trong trang Cài đặt
@@ -543,8 +770,14 @@ def main():
                 parked.load(conn, lpr_cams, now)
                 if lpr_cams and reader is None:
                     reader = PlateReader(MODEL)
+                if reader is not None:  # bộ đọc biển VN: bật / tắt, ngưỡng chốt ngay ở trang Cài đặt
+                    reader.fast_on = settings.get("plate_fast", "1") != "0"
+                    try:
+                        reader.sure = min(0.99, max(0.8, float(settings.get("plate_fast_sure") or FAST_SURE)))
+                    except ValueError:
+                        reader.sure = FAST_SURE
                 # camera đọc biển cũng chạy YOLO: tìm biển quanh xe rẻ và chính xác hơn quét cả khung
-                object_cams = face_cams | track_cams | zones.cameras() | lpr_cams
+                object_cams = face_cams | track_cams | {c for c in zones.cameras() if mine(c)} | lpr_cams
                 if object_cams and objects is None:
                     from detector import ObjectDetector
                     objects = ObjectDetector()
@@ -555,7 +788,7 @@ def main():
                     face_monitor.load()
                 enabled = lpr_cams | object_cams
                 for cam in enabled - grabbers.keys():
-                    grabbers[cam] = StreamGrabber(cam, f"rtsp://{RTSP_HOST}/{cam}")
+                    grabbers[cam] = new_grabber(cam)
                     grabbers[cam].start()
                 for cam in grabbers.keys() - enabled:
                     grabbers.pop(cam).running = False
@@ -564,12 +797,25 @@ def main():
                 p2p_cams = p2p_streams(p2p_cams)
                 next_camera_sync = now + 15
 
-            for cam in frame_order(list(grabbers)):
+            order, extra, last_pick = deque(frame_order(list(grabbers))), 0, {}
+            while True:
+                now = time.time()
+                hot = [c for c, t in burst_until.items() if t > now and c in grabbers] if extra < BURST_MAX else []
+                if hot:  # camera đang có biển mới: xử lý tiếp khung kế, luân phiên nếu nhiều camera cùng có
+                    cam = min(hot, key=lambda c: last_pick.get(c, 0))
+                elif order:
+                    cam = order.popleft()
+                else:
+                    break
+                last_pick[cam] = now
                 g = grabbers[cam]
-                now = time.time()  # một vòng kéo dài vài giây; mỗi khung mang đúng thời điểm của nó
                 frame, fid = g.latest()
                 if frame is None or fid == last_frame_id[cam]:
+                    if hot:
+                        time.sleep(0.02)  # chờ khung mới của camera đang có xe
                     continue
+                if hot:
+                    extra += 1
                 last_frame_id[cam] = fid
                 if not gates[cam].check(frame, now):
                     continue
@@ -581,14 +827,16 @@ def main():
                         parked.update(cam, dets, tracks, conn, now)
                     regions = None
                     if dets is not None and now - last_full_scan[cam] < FULL_SCAN_EVERY:
-                        regions = scan_regions(scanned[cam], dets, frame, now, parked.regions(cam, frame.shape))
+                        regions = scan_regions(scanned[cam], dets, frame, now, parked.regions(cam, frame.shape),
+                                               fresh=burst_until.get(cam, 0) > now)
                     else:
                         last_full_scan[cam] = now
                     reads = reader.read(frame, regions) if regions is None or regions else []
                     # khung quét cả hình: biển vẫn tính là nằm trên xe nếu tâm biển ở trong vùng quanh một xe,
                     # nếu không xe chạy nhanh chỉ kịp đọc 1 khung đúng lúc này sẽ bị bỏ qua
                     vehicles = vehicle_regions(dets, frame.shape) if regions is None and dets else []
-                    for plate, score, bbox, raw in reads:
+                    hit = {}  # lần đi qua -> khung biển thấy trong khung này (để bám tiếp)
+                    for plate, score, bbox, raw, src in reads:
                         if parked.covers(cam, bbox):
                             continue
                         p = next((p for p in passes[cam] if p.near(bbox, now)), None)
@@ -597,30 +845,21 @@ def main():
                             passes[cam].append(p)
                         cx, cy = (bbox[0] + bbox[2]) / 2, (bbox[1] + bbox[3]) / 2
                         on_vehicle = regions is not None or any(v[0] <= cx <= v[2] and v[1] <= cy <= v[3] for v in vehicles)
-                        p.add(bbox, raw, score, frame, now, on_vehicle)
-                        if plate is None or score < MIN_SCORE:
-                            continue
-                        t = next((t for t in tracks[cam] if t.matches(plate, bbox)), None)
-                        if t is None:
-                            t = Track(now)
-                            tracks[cam].append(t)
-                        if t not in p.tracks:
-                            p.tracks.append(t)
-                        improved = t.add(plate, score, bbox, raw, frame, now)
-                        if t.sighting_id is None and t.reads >= VOTES:
-                            frame_img = confirm(conn, cam, t, now)
-                            if frame_img and plate_key(t.plate) in watch_plates:
-                                policy.send(cam, "watch", ("watch", cam, plate_key(t.plate)), now,
-                                            f"🚗 {t.plate} – {camera_names.get(cam, cam)}\n{clock(now)}", IMAGES_DIR / frame_img)
-                        elif t.sighting_id is not None and improved:
-                            update_images(conn, cam, t)
+                        on_read(cam, p, plate, score, bbox, raw, src, frame, now, on_vehicle, "det")
+                        hit[p] = bbox
+                        if BURST_SECS > 0 and now - p.start < BURST_SECS:
+                            burst_until[cam] = max(burst_until.get(cam, 0), p.start + BURST_SECS)
                 if dets is not None:
                     zones.process(cam, frame, dets, now)
+                    if ZONE_BURST_SECS > 0 and dets and zone_burst(zones, cam, dets, frame.shape, now):
+                        burst_until[cam] = max(burst_until.get(cam, 0), now + ZONE_BURST_SECS)
                     recognized = face_monitor.process(cam, frame, dets, now) if cam in face_cams else []
                     if cam in track_cams:
                         visits.process(cam, frame, dets, now)
                         for pbox, pid in recognized:
                             visits.link(cam, pbox, pid)
+                if cam in lpr_cams and cam in FOLLOW_CAMS and hit:
+                    last_frame_id[cam] = follow(cam, g, fid, frame, now, hit)
 
             now = time.time()
             # lần biển đi qua mà không xác nhận được biển nào: lưu ảnh để AI đọc
@@ -663,11 +902,11 @@ def main():
                 conn.commit()
                 for cam in watchdog.check({c: g for c, g in grabbers.items() if c in p2p_cams}, p2p_cams, now):
                     grabbers[cam].running = False  # kết nối cũ còn treo ở luồng cũ trong go2rtc
-                    grabbers[cam] = StreamGrabber(cam, f"rtsp://{RTSP_HOST}/{cam}")
+                    grabbers[cam] = new_grabber(cam)
                     grabbers[cam].start()
                 next_status = now + 10
 
-            if now >= next_cleanup and not (cleaner and cleaner.is_alive()):
+            if WORKER_PRIMARY and now >= next_cleanup and not (cleaner and cleaner.is_alive()):
                 cleaner = cleanup_in_background()
                 next_cleanup = now + 3600
 

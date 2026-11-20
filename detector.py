@@ -15,6 +15,7 @@ class ObjectDetector:
     def __init__(self, conf: float = 0.4, threads: int = 2, size: int = 640):
         opts = ort.SessionOptions()
         opts.intra_op_num_threads = threads
+        opts.add_session_config_entry("session.intra_op.allow_spinning", "0")  # chạy nhiều worker: luồng rảnh không quay vòng ăn CPU
         self.sess = ort.InferenceSession(str(MODELS_DIR / "yolo11n.onnx"), opts, providers=["CPUExecutionProvider"])
         self.input = self.sess.get_inputs()[0].name
         self.conf, self.size = conf, size

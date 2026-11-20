@@ -22,6 +22,7 @@ class FaceAnalyzer:
     def __init__(self, threads: int = 2, det_thresh: float = 0.5):
         opts = ort.SessionOptions()
         opts.intra_op_num_threads = threads
+        opts.add_session_config_entry("session.intra_op.allow_spinning", "0")  # chạy nhiều worker: luồng rảnh không quay vòng ăn CPU
         opts.log_severity_level = 3  # model ghi sẵn kích thước 640; chạy ở 320 thì ORT cảnh báo mỗi lần
         cpu = ["CPUExecutionProvider"]
         self.det = ort.InferenceSession(str(MODELS_DIR / "det_500m.onnx"), opts, providers=cpu)

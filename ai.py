@@ -31,6 +31,9 @@ DEFAULT_BASE_URL = "https://openrouter.ai/api/v1"
 MERGE_CONF = float(os.environ.get("LPR_AI_MERGE_CONF", 0.85))   # AI chắc từ mức này mới tự gộp / bỏ gợi ý
 PLATE_CONF = float(os.environ.get("LPR_AI_PLATE_CONF", 0.85))   # AI chắc từ mức này mới tự sửa biển
 PLATE_TRUST_OCR = 0.95                                           # OCR chắc từ mức này thì không tự sửa, chỉ ghi ý kiến
+# biển máy đã chắc từ mức này thì AI không xem lại nữa (không được tự sửa, 3 ngày 11/2026: AI đồng ý 89%, chỉ tốn tiền);
+# đặt 1.01 để xem lại mọi biển như cũ
+PLATE_RECHECK_MAX = float(os.environ.get("LPR_AI_RECHECK_MAX", PLATE_TRUST_OCR))
 CANDIDATE_CONF = 0.6                                             # biển OCR bỏ sót: AI chắc từ mức này mới ghi nhận
 BOX_GREEN = 80                                                   # độ xanh tối thiểu của cạnh khung vẽ trên ảnh toàn cảnh
 SIGHTING_GAP = float(os.environ.get("LPR_SIGHTING_GAP", 120))    # trùng lần xuất hiện đã có trong khoảng này
@@ -38,10 +41,12 @@ BACKFILL = 7 * 86400                                             # xem lại c�
 DEFAULT_MIN_OCR = 0.3  # biển OCR đọc được dưới mức này thường quá mờ, AI đọc cũng không chuẩn: không gửi
 # ... trừ khi ảnh biển đủ to: OCR trên máy hay đọc trắng biển xe máy nghiêng 25–40° dù ảnh rất rõ
 MIN_PLATE_SIDE = 50
+# OCR trên máy không ra ký tự nào: AI cũng chỉ đọc được ~4% (camera góc nghiêng, 15–16/11) → không gửi, đỡ một nửa lượt gọi
+MISSED_NEED_TEXT = os.environ.get("LPR_AI_MISSED_NEED_TEXT", "1") != "0"
 PARKED_WINDOW = 1800   # xe đỗ trước camera: so với các lần đã xem ở đúng chỗ đó trong khoảng này (giây)
 PARKED_IOU = 0.6       # khung biển trùng nhau từ mức này
 PARKED_SIM = 0.9       # ảnh biển giống nhau từ mức này (tương quan ảnh xám thu nhỏ)
-# hai bước dưới chỉ chạy trên các camera này (camera nhìn chéo, xe đi nhanh có thể bị bỏ nhầm xe thật). Để trống = tắt.
+# hai bước dưới chỉ chạy trên các camera này (mô phỏng trên camera Wi-Fi có thể bỏ nhầm xe thật); để trống = tắt
 TIDY_CAMS = set(filter(None, os.environ.get("LPR_PLATE_TIDY_CAMS", "").split(",")))
 SPOT_WINDOW = 86400    # chỗ xe đỗ: xét các lần đã bị coi là xe đỗ trong khoảng này (giây)
 SPOT_MIN = 3           # đủ chừng này lần ở cùng chỗ mới coi là chỗ có xe đỗ
@@ -289,6 +294,7 @@ class Reviewer:
         self.paused_for = None      # (key, model) lúc tạm dừng; đổi key / model thì chạy lại ngay
         self.paused_plate_model = ""
         self.failures = {}          # (bảng, id) -> số lần gọi lỗi
+        self.missed_day, self.missed_n = "", 0   # số ảnh biển bỏ sót đã gửi AI trong ngày (trần ai_read_missed_daily)
         self.state = {}
         self.notifier = Notifier()  # cảnh báo biển theo dõi mà chỉ AI đọc được
         self.notifier.start()
@@ -347,23 +353,39 @@ class Reviewer:
         self._load_state()
         now = time.time()
         job = None
-        if read_missed:  # biển OCR bỏ sót: có thể cần cảnh báo ngay, làm trước tiên
+        # giới hạn đọc biển bỏ sót: chỉ vài camera (ai_read_missed_cams, trống = mọi camera), chỉ ảnh từ lúc bật
+        # (ai_read_missed_since, bỏ qua ảnh tồn đọng), tối đa ai_read_missed_daily ảnh mỗi ngày (0 = không giới hạn)
+        cams = sorted(set(filter(None, s.get("ai_read_missed_cams", "").split(","))))
+        cam_sql = f" AND camera IN ({','.join('?' * len(cams))})" if cams else ""
+        since = max(now - BACKFILL, float(s.get("ai_read_missed_since") or 0))
+        cap = int(float(s.get("ai_read_missed_daily") or 0))
+        today = datetime.now().strftime("%Y-%m-%d")
+        if self.missed_day != today:
+            self.missed_day, self.missed_n = today, 0
+        if read_missed and (not cap or self.missed_n < cap):  # biển OCR bỏ sót: có thể cần cảnh báo ngay, làm trước tiên
             min_ocr = float(s.get("ai_min_ocr") or DEFAULT_MIN_OCR)
-            self.conn.execute("UPDATE plate_candidates SET status = 'blurry' WHERE status IS NULL AND ts > ?"
+            self.conn.execute("UPDATE plate_candidates SET status = 'blurry' WHERE status IS NULL AND ts > ?" + cam_sql +
                               " AND COALESCE(ocr_score, 0) < ? AND COALESCE(MIN(json_extract(bbox, '$[2]') - json_extract(bbox, '$[0]'),"
                               " json_extract(bbox, '$[3]') - json_extract(bbox, '$[1]')), 0) < ?",
-                              (now - BACKFILL, min_ocr, MIN_PLATE_SIDE))
+                              (since, *cams, min_ocr, MIN_PLATE_SIDE))
+            if MISSED_NEED_TEXT:
+                self.conn.execute("UPDATE plate_candidates SET status = 'blurry' WHERE status IS NULL AND ts > ?" + cam_sql +
+                                  " AND TRIM(COALESCE(ocr_text, '')) = ''", (since, *cams))
             self.conn.commit()  # luôn commit: UPDATE dù không đổi dòng nào vẫn giữ khoá ghi tới khi commit
             row = self.conn.execute(
-                "SELECT * FROM plate_candidates WHERE status IS NULL AND ts > ? ORDER BY ts DESC LIMIT 1",
-                (now - BACKFILL,)).fetchone()
+                "SELECT * FROM plate_candidates WHERE status IS NULL AND ts > ?" + cam_sql + " ORDER BY ts DESC LIMIT 1",
+                (since, *cams)).fetchone()
             if row:
-                job = ("plate_candidates", row, lambda: self.review_candidate(row))
+                def missed(row=row):
+                    self.missed_n += 1
+                    self.review_candidate(row)
+                job = ("plate_candidates", row, missed)
         if job is None and plate_mode != "off":  # biển số ít và cần sớm hơn người: làm trước
             row = self.conn.execute(
                 "SELECT id, plate, corrected_plate, ocr_score, plate_img, frame_img, bbox FROM sightings"
-                " WHERE ai_status IS NULL AND first_seen < ? AND first_seen > ? ORDER BY first_seen DESC LIMIT 1",
-                (now - 45, now - BACKFILL)).fetchone()
+                " WHERE ai_status IS NULL AND first_seen < ? AND first_seen > ?"
+                " AND COALESCE(ocr_score, 0) < ? ORDER BY first_seen DESC LIMIT 1",
+                (now - 45, now - BACKFILL, PLATE_RECHECK_MAX)).fetchone()
             if row:
                 job = ("sightings", row, lambda: self.review_plate(row, plate_mode))
         if job is None and visit_mode != "off":

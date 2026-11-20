@@ -52,7 +52,7 @@ Camera (RTSP / ONVIF / Xiaomi) ──► go2rtc ──► worker ──► SQLit
 
 - `go2rtc` nhận hình từ camera và phát lại thành RTSP nội bộ, nên mọi hãng camera đều đi chung một đường.
 - `worker` chỉ chạy AI khi khung hình có chuyển động, nên camera đứng yên gần như không tốn CPU.
-- `recorder` ghi các camera bật "Ghi hình" bằng ffmpeg, chép nguyên luồng (không nén lại) thành file MP4 1 phút trong `LPR_REC_DIR` (mặc định `<LPR_DATA_DIR>/recordings`); vượt dung lượng đặt trong Cài đặt thì xoá file cũ nhất. Mỗi file ghi xong được làm 1 ảnh thu nhỏ (`HH-MM-SS.jpg`, khung thay đổi nhiều nhất) và đo mức thay đổi (`motion.json`), chỉ giải mã khung khoá nên tốn khoảng 1 giây CPU mỗi phút video. Tiếng camera Xiaomi qua go2rtc là 16 kHz nhưng bị khai là 8 kHz; recorder so độ dài tiếng với hình lúc bắt đầu ghi và tự đặt lại tần số cho khớp; khi camera rớt mạng, recorder chèn khoảng lặng cho tiếng (dựa theo giờ nhận gói) để tiếng không đi sớm hơn hình. Video H.265 xem được trên Safari (iPhone, Mac) và Chrome / Edge (Android, Windows, Mac).
+- `recorder` ghi các camera bật "Ghi hình" bằng ffmpeg, chép nguyên luồng (không nén lại) thành file MP4 1 phút trong `LPR_REC_DIR` (mặc định `<LPR_DATA_DIR>/recordings`); vượt dung lượng đặt trong Cài đặt thì xoá file cũ nhất (hoặc chuyển lên S3, xem dưới). Mỗi file ghi xong được làm 1 ảnh thu nhỏ (`HH-MM-SS.jpg`, khung thay đổi nhiều nhất) và đo mức thay đổi (`motion.json`), chỉ giải mã khung khoá nên tốn khoảng 1 giây CPU mỗi phút video. Tiếng camera Xiaomi qua go2rtc là 16 kHz nhưng bị khai là 8 kHz; recorder so độ dài tiếng với hình lúc bắt đầu ghi và tự đặt lại tần số cho khớp; khi camera rớt mạng, recorder chèn khoảng lặng cho tiếng (dựa theo giờ nhận gói) để tiếng không đi sớm hơn hình. Video H.265 xem được trên Safari (iPhone, Mac) và Chrome / Edge (Android, Windows, Mac).
 - Sáu dịch vụ systemd (chạy bằng user thường, không cần quyền root): `go2rtc`, `lpr-worker`, `lpr-web`, `lpr-ai`, `lpr-search`, `lpr-recorder`.
 
 ## Yêu cầu
@@ -162,6 +162,16 @@ Biển số nhỏ, nghiêng, xe chạy nhanh mà máy không đọc ra có thể
 Gợi ý từ thử nghiệm thực tế trên biển số Việt Nam: model đọc biển `google/gemini-3.1-flash-lite` (đọc đúng nhất, khoảng $0.0008 mỗi lần), model so người `z-ai/glm-5.3-flash` (rẻ nhất). Hệ thống tự bỏ qua ảnh quá mờ (mức chỉnh được) và xe đang đỗ, nên không gọi AI thừa. Chi phí hôm nay hiện ngay trong trang Cài đặt.
 
 Chỉ ảnh cắt biển số (và ảnh người khi so người) được gửi đi. Khuôn mặt và cảnh báo vùng luôn xử lý trên máy.
+
+## Lưu video cũ lên S3 (tuỳ chọn)
+
+Cài đặt → **Lưu trữ S3**: ổ sắp đầy thì recorder đẩy các phút video cũ nhất lên Amazon S3 (hoặc Cloudflare R2, Backblaze B2, MinIO...) rồi mới xoá trên máy. Trang Xem lại vẫn xem được như thường: vạch tím trên thanh thời gian, nhãn **S3** trên ảnh thu nhỏ; máy chủ tải về và giải mã khi mở (chậm hơn vài giây). Kho S3 vượt giới hạn (mặc định 900 GB) thì xoá phút cũ nhất trên S3.
+
+- Video được mã hoá AES-256-GCM trên máy chủ trước khi gửi, tên object là chuỗi ngẫu nhiên. Khoá chỉ nằm trên máy chủ (`data/s3/s3.key`): người vào tài khoản S3 không xem được video. **Mất khoá là mất video trên S3**: bấm “Tải bản sao khoá” và cất riêng.
+- Nhập access key / secret key và tên bucket tuỳ chọn, bấm “Kiểm tra tên” để xem tên còn trống không, rồi “Thử kết nối”: tên còn trống thì hệ thống tự tạo bucket (chặn truy cập công khai). Key cần quyền tạo bucket (`s3:CreateBucket`, `s3:ListBucket`, `s3:PutBucketPublicAccessBlock`) và `s3:PutObject` / `s3:GetObject` / `s3:DeleteObject`; nếu tự tạo bucket trước thì chỉ cần các quyền với object.
+- Mạng phải đẩy lên kịp tốc độ ghi (vd 5 camera ~75 GB/ngày ≈ 7 Mbit/s liên tục).
+- **Vùng dự phòng khi mất mạng** (mặc định 20 GB ≈ 5 giờ ghi của 5 camera): video được đẩy lên S3 sớm để ổ luôn chừa chừng này. Mất mạng thì video mới ghi vào vùng đó, không phải xoá video cũ chưa lên S3; có mạng lại thì tự đẩy bù.
+- Mất máy chủ: `scripts/s3_restore.py --key <file khoá> --bucket <bucket> --out <thư mục>` tải và giải mã lại toàn bộ video.
 
 ## Xem từ xa
 

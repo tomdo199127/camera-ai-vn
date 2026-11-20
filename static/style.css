@@ -49,6 +49,8 @@
 
 * { box-sizing: border-box; }
 html { -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; }
+/* chạm 2 lần (bấm nhanh nút tua 2x / 4x…) không phóng to trang; vẫn phóng to / thu nhỏ bằng 2 ngón tay */
+html { touch-action: manipulation; }
 
 body {
   margin: 0;
@@ -584,8 +586,34 @@ button.danger-text { color: var(--danger); }
 /* ---------- xem lại video ---------- */
 .pb { display: grid; gap: 10px; max-width: 1100px; }
 .pb-bar select { flex: 1 1 160px; min-width: 0; }
-.pb-day { display: flex; gap: 4px; flex: 0 1 auto; }
+.pb-day { position: relative; display: flex; gap: 4px; flex: 0 1 auto; }
 .pb-day input { min-width: 0; }
+.pb-date-btn { min-width: 128px; font-variant-numeric: tabular-nums; }
+.pb-cal {
+  position: absolute; top: calc(100% + 6px); right: 0; z-index: 30; width: min(340px, calc(100vw - 32px));
+  padding: 10px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); box-shadow: 0 8px 28px rgba(0, 0, 0, .25);
+}
+.pb-cal[hidden] { display: none; }
+.pb-cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+.pb-cal-head b { font-size: 16px; }
+.pb-cal-head button { min-width: 40px; }
+.pb-cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center; }
+.pb-cal-grid small { padding: 4px 0; color: var(--muted); font-size: 12px; font-weight: 600; }
+.pb-cal-grid button {
+  position: relative; min-height: 40px; padding: 0; border: 0; border-radius: 50%; background: none;
+  font-size: 16px; font-variant-numeric: tabular-nums; aspect-ratio: 1;
+}
+.pb-cal-grid button.has { color: var(--text); font-weight: 600; }
+.pb-cal-grid button.none { color: var(--muted); opacity: .45; }
+.pb-cal-grid button:disabled { opacity: .2; }
+.pb-cal-grid button.today { box-shadow: inset 0 0 0 1.5px var(--accent); }
+.pb-cal-grid button.sel { background: var(--accent); color: #fff; opacity: 1; }
+.pb-cal-grid button:not(.sel):not(:disabled):hover { background: var(--surface-2); }
+.pb-cal-grid i.s3 { position: absolute; left: 50%; bottom: 4px; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: var(--lane-4); }
+.pb-cal-grid button.sel i.s3 { background: #fff; }
+.pb-cal-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; color: var(--muted); font-size: 12px; }
+.pb-cal-foot .dot { display: inline-block; width: 8px; height: 8px; margin: 0 4px 0 0; border-radius: 50%; background: var(--text); vertical-align: middle; }
+.pb-cal-foot .dot.s3 { margin-left: 10px; background: var(--lane-4); }
 .pb-screen { position: relative; scroll-margin-top: 70px; aspect-ratio: 16 / 9; background: #000; border-radius: var(--radius); overflow: hidden; }
 .pb-screen video {
   position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: contain; background: #000;
@@ -670,7 +698,12 @@ button.danger-text { color: var(--danger); }
   background: rgba(0, 0, 0, .6); color: #fff; font-size: 11px; font-weight: 600;
 }
 .pb-card-label { padding-left: 2px; font-size: 14px; font-variant-numeric: tabular-nums; }
+.pb-s3 {
+  position: absolute; left: 5px; bottom: 8px; padding: 0 6px; border-radius: 6px; pointer-events: none;
+  background: var(--lane-4); color: #fff; font-size: 10px; font-weight: 700; letter-spacing: .3px;
+}
 .hint .warn { color: var(--warn); font-weight: 600; }
+.hint .ok { color: var(--ok); font-weight: 600; }
 .rec-dot { white-space: nowrap; }
 .rec-dot::before { content: "● "; }
 /* Xem lại toàn màn hình (bấm ⛶ hoặc xoay ngang điện thoại): video phủ màn hình, nút + thanh thời gian nổi bên trên */
@@ -695,7 +728,7 @@ html.pb-lock, html.pb-lock body { overflow: hidden; }
 
 @media (max-width: 760px) {
   .pb-day { flex: 1 1 100%; }
-  .pb-day input { flex: 1; }
+  .pb-day input, .pb-date-btn { flex: 1; }
   .pb-controls { flex-wrap: nowrap; gap: 4px; }
   .pb-controls .grow { display: none; }
   .pb-controls > button, .pb-controls > a { flex: 1 1 0; min-width: 0; }
@@ -708,10 +741,15 @@ html.pb-lock, html.pb-lock body { overflow: hidden; }
 
 /* ---------- Xem: trực tiếp nhiều camera ---------- */
 .head-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.live-head { margin-bottom: 14px; }  /* nút Sắp xếp / Phát tất cả không dính vào camera đầu tiên */
 .cam-order { display: grid; gap: 6px; }
 .cam-order-row { display: flex; align-items: center; gap: 6px; border: 1px solid var(--border); border-radius: 8px; padding: 6px 6px 6px 12px; }
 .cam-order-row b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cam-order-row button { min-width: 40px; padding-inline: 0; }
+.cam-order { user-select: none; -webkit-user-select: none; }
+.cam-order-row { cursor: grab; background: var(--surface); }
+.cam-order-row .drag-handle { touch-action: none; cursor: grab; font-size: 20px; line-height: 1; padding: 8px 6px; margin: -6px 0 -6px -8px; color: var(--muted); }
+.cam-order-row.dragging { cursor: grabbing; border-color: var(--accent); box-shadow: 0 6px 18px rgba(0,0,0,.25); position: relative; z-index: 1; }
 .live-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(440px, 100%), 1fr)); gap: 14px; }
 .live-tile {
   position: relative; aspect-ratio: 16 / 9; background: #000; border-radius: var(--radius); overflow: hidden;
@@ -782,10 +820,11 @@ html.live-fit .live-grid[style*="grid-template-columns"] .live-tile { width: 100
 html.tv body { font-size: 17px; }
 html.tv button, html.tv .topbar nav a { min-height: 44px; }
 html.tv :is(a, button, input, select, textarea, [tabindex]):focus {
-  outline: 4px solid #ffb020; outline-offset: 2px; box-shadow: 0 0 0 8px rgba(255, 176, 32, .25);
+  outline: 2px solid #ffb020; outline-offset: 2px; box-shadow: 0 0 0 4px rgba(255, 176, 32, .18);
 }
 html.tv .live-tile { transition: transform .12s; }
-html.tv .live-tile:focus { outline: 5px solid #ffb020; outline-offset: -5px; transform: scale(1.015); z-index: 1; }
+html.tv .live-tile:focus { outline: 3px solid #ffb020; outline-offset: -3px; box-shadow: none; transform: scale(1.01); z-index: 1; }
+html.tv .card[tabindex]:focus { outline-offset: -2px; box-shadow: none; transform: scale(1.02); }
 html.tv .live-tile.zoom:focus, html.tv .live-grid.idle .live-tile:focus { transform: none; outline: none; box-shadow: none; }
 html.tv .live-tile .live-stop, html.tv .live-tile .live-open { display: none !important; }
 html.tv .live-grid.compact .live-name b { font-size: 14px; }
@@ -794,3 +833,22 @@ html.tv .live-grid.compact .live-name b { font-size: 14px; }
 .pb.live-only .pb-norec { display: block; }
 .pb.live-only :is(.pb-timeline, .pb-hint, .pb-list, #pb-back, #pb-fwd, #pb-speed, #pb-dl) { display: none; }
 .pb-bar:has(+ .pb.live-only) .pb-day { visibility: hidden; }
+
+/* ---------- app Android TV ---------- */
+/* Xem toàn màn hình: chỉ còn lưới camera */
+html.app-full .topbar, html.app-full #view > .head-row, html.app-full #view > .sub { display: none !important; }
+html.app-full main { padding: 0; max-width: none; }
+html.app-full .live-grid { height: 100vh; gap: 4px; align-content: center; }
+html.app.live-fit main { padding-top: 12px; padding-bottom: 12px; }
+html.app.live-fit #view > .head-row { margin-bottom: 10px; }
+/* Biển số / Cảnh báo: bỏ tiêu đề, thống kê, bộ lọc; 4 ảnh một hàng cho thấy nhiều nhất */
+html.app #view:is([data-page="detections"], [data-page="events"]) > :is(h1, .sub, .stats, #filters, .hint) { display: none !important; }
+html.app #view:is([data-page="detections"], [data-page="events"]) { max-width: none; }
+html.app #view[data-page="detections"], html.app #view[data-page="events"] { padding: 12px 20px; }
+html.app #view:is([data-page="detections"], [data-page="events"]) .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+html.app #view:is([data-page="detections"], [data-page="events"]) .card .body { padding: 6px 8px 8px; }
+html.app #view:is([data-page="detections"], [data-page="events"]) .card .meta { margin-top: 3px; font-size: 11px; }
+html.app #view:is([data-page="detections"], [data-page="events"]) .card .badge { font-size: 11px; padding: 1px 6px; }
+html.app.live-fit #view > .head-row h1 { display: none; }
+.ai-missed-cams { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
+.ai-missed-cams > span { color: var(--muted); }

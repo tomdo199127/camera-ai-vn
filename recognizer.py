@@ -3,6 +3,7 @@
 import os
 import threading
 import time
+from collections import deque
 
 os.environ.setdefault("OPENCV_FFMPEG_CAPTURE_OPTIONS", "rtsp_transport;tcp")
 os.environ.setdefault("OPENCV_FFMPEG_LOGLEVEL", "-8")  # tắt cảnh báo HEVC lúc chờ keyframe
@@ -13,7 +14,37 @@ import onnxruntime as ort
 from open_image_models import create_detector
 from rapidocr_onnxruntime import RapidOCR
 
+from common import MODELS_DIR
 from plates import normalize_plate
+
+# Bộ đọc biển chuyên dụng (fast-plate-ocr cct-xs) đã huấn luyện thêm trên ảnh biển VN của chính các camera (14/11):
+# trên ảnh ngày 12/11 đọc đúng 91% (RapidOCR 60%), nhanh hơn ~7 lần. Đọc trước, không ra biển đúng dạng thì mới
+# dùng RapidOCR. Tắt bằng LPR_FAST=0 (quay lại chỉ dùng RapidOCR).
+FAST_MODEL = os.environ.get("LPR_FAST_MODEL", str(MODELS_DIR / "plate_ocr_vn.onnx"))
+FAST_ON = os.environ.get("LPR_FAST", "1") != "0"
+# tin cậy từ mức này (ký tự kém chắc nhất) thì một lần đọc là đủ xác nhận biển: trên ảnh kiểm tra đúng 97%.
+# Bật / tắt và ngưỡng này chỉnh được ở trang Cài đặt (plate_fast, plate_fast_sure), worker áp dụng không cần khởi động lại.
+FAST_SURE = float(os.environ.get("LPR_FAST_SURE", 0.95))
+FAST_ALPHABET, FAST_SLOTS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_", 10
+
+
+class FastPlateOCR:
+    """Model nhận ảnh biển RGB 128x64 (uint8, không giữ tỉ lệ), ra 10 ô ký tự; '_' là ô trống."""
+
+    def __init__(self, path: str, threads: int = 1):
+        opts = ort.SessionOptions()
+        opts.intra_op_num_threads = threads
+        opts.add_session_config_entry("session.intra_op.allow_spinning", "0")  # chạy nhiều worker: luồng rảnh không quay vòng ăn CPU
+        self.sess = ort.InferenceSession(path, sess_options=opts, providers=["CPUExecutionProvider"])
+        self.inp = self.sess.get_inputs()[0].name
+        outs = [o.name for o in self.sess.get_outputs()]
+        self.out = "plate" if "plate" in outs else outs[0]
+
+    def read(self, crop) -> tuple[str, float]:
+        x = cv2.resize(cv2.cvtColor(crop, cv2.COLOR_BGR2RGB), (128, 64), interpolation=cv2.INTER_LINEAR)
+        probs = self.sess.run([self.out], {self.inp: x[None].astype(np.uint8)})[0].reshape(FAST_SLOTS, len(FAST_ALPHABET))
+        text = "".join(FAST_ALPHABET[i] for i in probs.argmax(-1)).rstrip("_")
+        return text, float(probs.max(-1).min())
 
 
 class PlateReader:
@@ -21,16 +52,25 @@ class PlateReader:
         # model "s" bắt biển xe máy nhỏ / ngược nắng tốt hơn hẳn model "t" (0.87 so với 0.19), đổi lại chậm hơn ~1.5x
         opts = ort.SessionOptions()
         opts.intra_op_num_threads = threads
+        opts.add_session_config_entry("session.intra_op.allow_spinning", "0")  # chạy nhiều worker: luồng rảnh không quay vòng ăn CPU
         # CoreML lỗi khi frame không có biển nào; CPU là đủ cho model nhỏ này
         self.detector = create_detector(model, conf_thresh=conf, providers=["CPUExecutionProvider"], sess_options=opts)
         # giới hạn ảnh đưa vào model dò chữ: mặc định nó phóng ảnh lên ~736px, mất vài giây trên CPU server
         self.ocr = RapidOCR(det_limit_side_len=320, det_limit_type="max")
+        self.fast = None
+        self.fast_on = True       # công tắc ở trang Cài đặt
+        self.sure = FAST_SURE
+        if FAST_ON and os.path.exists(FAST_MODEL):
+            self.fast = FastPlateOCR(FAST_MODEL)
+            print(f"bộ đọc biển VN: {FAST_MODEL} (chắc khi ≥ {FAST_SURE})", flush=True)
 
     def read(self, frame, regions=None):
-        """Trả về list (plate, ocr_score, bbox, raw_text) cho mọi biển phát hiện được trong frame.
+        """Trả về list (plate, ocr_score, bbox, raw_text, src) cho mọi biển phát hiện được trong frame.
 
         regions: chỉ tìm biển trong các vùng này (vùng quanh xe), None = tìm cả khung.
         plate là None khi thấy biển nhưng không đọc ra chữ đúng dạng biển VN (biển nhỏ / nghiêng / mờ).
+        src: 'sure' = bộ đọc biển VN đọc rất chắc (≥ ngưỡng), một lần là đủ xác nhận; 'fast' = bộ đọc biển VN;
+        'ocr' = RapidOCR.
         """
         results = []
         h, w = frame.shape[:2]
@@ -46,18 +86,50 @@ class PlateReader:
             crop = frame[y1:y2, x1:x2]
             if crop.size == 0:
                 continue
+            angle = None
+            if self.fast is not None and self.fast_on:
+                plate, score, raw, angle = self._read_fast(crop)
+                if plate is not None and score >= 0.7:
+                    results.append((plate, score, (x1, y1, x2, y2), raw, "sure" if score >= self.sure else "fast"))
+                    continue
             raw, score = self._read_text(crop) or ("", 0.0)
             plate = normalize_plate(raw)
             if plate is None or score < 0.85:
                 # biển xe máy chụp chéo hay bị nghiêng 15–25°: xoay thẳng theo dòng chữ rồi đọc lại
-                angle = text_angle(crop)
+                angle = text_angle(crop) if angle is None else angle
                 if abs(angle) > 4:
                     raw2, score2 = self._read_text(rotate(crop, angle)) or ("", 0.0)
                     plate2 = normalize_plate(raw2)
                     if plate2 and (plate is None or score2 > score):
                         plate, raw, score = plate2, raw2, score2
-            results.append((plate, score, (x1, y1, x2, y2), raw))
+            results.append((plate, score, (x1, y1, x2, y2), raw, "ocr"))
         return results
+
+    def read_box(self, frame, bbox):
+        """Đọc biển ở đúng khung bbox (đã nới lề như read() trả về), chỉ bằng bộ đọc biển VN (vài ms), không dò biển
+        và không dùng RapidOCR (chậm). Dùng cho các khung bám biển (PlateFollower). Trả (plate | None, score, bbox,
+        raw, src) như read(), hoặc None khi không có bộ đọc biển VN."""
+        if self.fast is None or not self.fast_on:
+            return None
+        x1, y1, x2, y2 = bbox
+        crop = frame[y1:y2, x1:x2]
+        if crop.size == 0:
+            return None
+        plate, score, raw, _ = self._read_fast(crop)
+        return plate, score, tuple(bbox), raw, "sure" if plate is not None and score >= self.sure else "fast"
+
+    def _read_fast(self, crop):
+        """Đọc bằng bộ đọc biển VN cả ảnh gốc lẫn ảnh xoay thẳng (biển nghiêng), lấy bản ra đúng dạng biển VN
+        và tin cậy cao hơn. Trả (plate | None, score, raw, góc nghiêng)."""
+        angle = text_angle(crop)
+        best = None
+        for img in [crop] + ([rotate(crop, angle)] if abs(angle) > 4 else []):
+            raw, score = self.fast.read(img)
+            plate = normalize_plate(raw)
+            cand = (plate is not None, score, plate, raw)
+            if best is None or cand[:2] > best[:2]:
+                best = cand
+        return best[2], best[1], best[3], angle
 
     def _detect(self, frame):
         """Phát hiện biển trên 2 ô trái/phải chồng nhau.
@@ -146,6 +218,68 @@ def vehicle_regions(dets, shape, min_width=0.05, limit=4):
     return [tuple(b) for b in merged[:limit]]
 
 
+class PlateFollower:
+    """Bám theo một biển qua các khung liền nhau bằng so khớp ảnh (vài ms mỗi khung) thay vì chạy lại model dò biển
+    (~0,4 s mỗi vùng trên server). Xe máy chạy qua cổng chỉ đọc được biển trong khoảng nửa giây lúc đi gần camera:
+    với ~1 s mỗi khung đầy đủ thì chỉ kịp đọc 1–2 khung, không đủ số lần đọc trùng để xác nhận.
+
+    Khung biển dự đoán theo vận tốc giữa 2 lần thấy gần nhất, tìm quanh đó ở 3 tỉ lệ (biển to / nhỏ dần khi xe lại gần
+    / đi xa). Mẫu được thay bằng ảnh vừa khớp nên theo kịp biển đổi góc; khớp kém thì thôi bám (trả None)."""
+    MIN_MATCH = 0.55
+    SCALES = (0.93, 1.0, 1.07)
+
+    def __init__(self, frame, bbox, now):
+        self.bbox, self.t, self.v = tuple(int(v) for v in bbox), now, (0.0, 0.0)
+        self.tmpl = self._gray(frame, self.bbox)
+        self.origin, self.steps = self.bbox, 0
+
+    @property
+    def still(self):
+        """Sau vài khung vẫn đứng yên: vật giống biển / biển xe đỗ, không phải xe đang chạy qua — không cần bám."""
+        return self.steps >= 3 and abs(self.bbox[0] - self.origin[0]) + abs(self.bbox[1] - self.origin[1]) < 4
+
+    @staticmethod
+    def _gray(frame, box):
+        x1, y1, x2, y2 = box
+        return cv2.cvtColor(frame[y1:y2, x1:x2], cv2.COLOR_BGR2GRAY)
+
+    def step(self, frame, now):
+        """Vị trí biển trong khung mới (cùng dạng bbox), hoặc None nếu mất dấu."""
+        h, w = frame.shape[:2]
+        x1, y1, x2, y2 = self.bbox
+        bw, bh = x2 - x1, y2 - y1
+        dt = max(0.0, min(1.0, now - self.t))
+        cx, cy = (x1 + x2) / 2 + self.v[0] * dt, (y1 + y2) / 2 + self.v[1] * dt
+        mx, my = bw * 1.2 + 20, bh * 1.2 + 20
+        wx1, wy1 = max(0, int(cx - bw / 2 - mx)), max(0, int(cy - bh / 2 - my))
+        wx2, wy2 = min(w, int(cx + bw / 2 + mx)), min(h, int(cy + bh / 2 + my))
+        if wx2 - wx1 < bw * 1.1 or wy2 - wy1 < bh * 1.1:
+            return None
+        win = self._gray(frame, (wx1, wy1, wx2, wy2))
+        best = None
+        for s in self.SCALES:
+            tw, th = max(8, int(bw * s)), max(8, int(bh * s))
+            if tw >= win.shape[1] or th >= win.shape[0]:
+                continue
+            tm = self.tmpl if s == 1.0 else cv2.resize(self.tmpl, (tw, th), interpolation=cv2.INTER_AREA)
+            res = cv2.matchTemplate(win, tm, cv2.TM_CCOEFF_NORMED)
+            _, score, _, loc = cv2.minMaxLoc(res)
+            if best is None or score > best[0]:
+                best = (score, loc, tm.shape[1], tm.shape[0])
+        if best is None or best[0] < self.MIN_MATCH:
+            return None
+        _, (lx, ly), tw, th = best
+        box = (wx1 + lx, wy1 + ly, wx1 + lx + tw, wy1 + ly + th)
+        if dt > 0:
+            nvx = ((box[0] + box[2]) - (x1 + x2)) / 2 / dt
+            nvy = ((box[1] + box[3]) - (y1 + y2)) / 2 / dt
+            self.v = (0.5 * self.v[0] + 0.5 * nvx, 0.5 * self.v[1] + 0.5 * nvy) if self.v != (0.0, 0.0) else (nvx, nvy)
+        self.bbox, self.t = box, now
+        self.tmpl = self._gray(frame, box)
+        self.steps += 1
+        return box
+
+
 def rotate(img, angle):
     """Xoay ảnh quanh tâm, nới khung để không mất góc."""
     h, w = img.shape[:2]
@@ -198,16 +332,20 @@ class StreamGrabber(threading.Thread):
     chưa tới 1 frame/giây trên 20-25 frame/giây của mỗi camera."""
     WAIT = 0.3  # chờ frame kế tiếp tối đa (luồng Xiaomi P2P có lúc ra frame không đều)
 
-    def __init__(self, name: str, url: str):
+    def __init__(self, name: str, url: str, buffer: int = 0, stride: int = 2):
         super().__init__(daemon=True)
         self.name, self.url = name, url
-        self.frame, self.frame_id = None, 0
+        self.frame, self.frame_id, self.frame_fid = None, 0, 0
         self.connected = False
         self.last_frame_at = None
         self.started_at = time.time()
         self.cond = threading.Condition()
         self.wanted = False
         self.running = True
+        # giữ lại `buffer` frame gần nhất (cứ `stride` frame lấy 1) để worker bám biển qua các khung trong lúc nó còn
+        # bận xử lý khung trước (~1 s): đổi màu thêm các frame này tốn ~1/3 công giải mã của chúng
+        self.ring = deque(maxlen=buffer) if buffer > 0 else None
+        self.stride, self.grabbed = max(1, stride), 0
 
     def run(self):
         while self.running:
@@ -225,16 +363,22 @@ class StreamGrabber(threading.Thread):
                 # bỏ các frame đầu: H.265 chưa có keyframe nên ảnh bị nhoè, OCR đọc sai
                 if time.time() - connected_at < 2:
                     continue
+                self.grabbed += 1
+                keep = self.ring is not None and self.grabbed % self.stride == 0
                 with self.cond:
                     self.connected, self.last_frame_at = True, time.time()
-                    if not self.wanted:
+                    if not self.wanted and not keep:
                         continue
                 ok, frame = cap.retrieve()
                 if ok:
                     with self.cond:
-                        self.frame, self.frame_id = frame, self.frame_id + 1
-                        self.wanted = False
-                        self.cond.notify_all()
+                        self.frame_id += 1
+                        if keep:
+                            self.ring.append((self.frame_id, self.last_frame_at, frame))
+                        if self.wanted:
+                            self.frame, self.frame_fid = frame, self.frame_id
+                            self.wanted = False
+                            self.cond.notify_all()
             self.connected = False
             cap.release()
             time.sleep(2)
@@ -246,6 +390,11 @@ class StreamGrabber(threading.Thread):
                 return None, self.frame_id
             self.wanted = True
             fid = self.frame_id
-            if not self.cond.wait_for(lambda: self.frame_id != fid, self.WAIT):
+            if not self.cond.wait_for(lambda: self.frame_id != fid and not self.wanted, self.WAIT):
                 return None, fid
-            return self.frame, self.frame_id
+            return self.frame, self.frame_fid
+
+    def frames_after(self, fid):
+        """Các frame đã giữ lại có id > fid, cũ trước: [(id, lúc giải mã, frame)]."""
+        with self.cond:
+            return [item for item in self.ring if item[0] > fid] if self.ring is not None else []

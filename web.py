@@ -21,6 +21,7 @@ import uuid
 from contextlib import contextmanager
 from contextvars import ContextVar
 from datetime import datetime, timedelta
+from pathlib import Path
 
 import cv2
 import httpx
@@ -32,9 +33,10 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from starlette.concurrency import run_in_threadpool
 
-from common import (BASE_DIR, GO2RTC_API, IMAGES_DIR, REC_DIR, REC_STATUS, RTSP_HOST, go2rtc_sources, NOTIFY_MODES, connect,
+from common import (BASE_DIR, GO2RTC_API, IMAGES_DIR, MODELS_DIR, REC_DIR, REC_STATUS, RTSP_HOST, go2rtc_sources, NOTIFY_MODES, connect,
                     get_settings, init_db, merge_visitors, notify_matrix, rec_limit_gb)
 import ai
+import s3store
 import search
 from detector import GROUP_LABELS
 from backfill import SEGMENT, file_start, note_skip
@@ -593,7 +595,7 @@ def day_range(date_from: str | None, date_to: str | None):
 
 SIGHTING_COLS = f"""s.id, {PLATE} AS plate, s.plate AS ocr_plate, s.corrected_plate, s.camera,
     c.name AS camera_name, c.location AS camera_location, s.first_seen, s.last_seen, s.reads,
-    s.ocr_score, s.raw_text, s.plate_img, s.frame_img, s.ai_status, s.ai_plate, s.ai_conf"""
+    s.ocr_score, s.raw_text, s.plate_img, s.frame_img, s.ai_status, s.ai_plate, s.ai_conf, s.reader"""
 
 
 @app.get("/api/stats")
@@ -1108,7 +1110,8 @@ EVENT_FROM = "events e LEFT JOIN cameras c ON c.id = e.camera LEFT JOIN zones z 
 @app.get("/api/events")
 def list_events(kind: str = "", camera: str = "", person_id: int | None = None, unknown: bool = False,
                 date_from: str | None = None, date_to: str | None = None, limit: int = 60, offset: int = 0,
-                q: str = ""):
+                q: str = "", sort: str = ""):
+    """sort: "" / "new" mới nhất trước (mặc định), "old" cũ nhất trước, "sim" giống mô tả nhất trước (chỉ khi có q)."""
     start, end = day_range(date_from, date_to)
     where, args = ["e.ts >= ?", "e.ts < ?"], [start, end]
     if kind:
@@ -1125,20 +1128,42 @@ def list_events(kind: str = "", camera: str = "", person_id: int | None = None, 
         where.append("e.kind = 'face' AND +e.person_id IS NULL")
     sql_where = " AND ".join(where) + cam_in("e.camera")
     if q.strip():
-        return search_events(q.strip(), sql_where, args, min(limit, 500), max(0, offset))
+        return search_events(q.strip(), sql_where, args, min(limit, 500), max(0, offset), sort)
     total = db.execute(f"SELECT COUNT(*) FROM events e WHERE {sql_where}", args).fetchone()[0]
-    items = rows(f"SELECT {EVENT_COLS} FROM {EVENT_FROM} WHERE {sql_where} ORDER BY e.ts DESC LIMIT ? OFFSET ?",
+    order = "ASC" if sort == "old" else "DESC"
+    items = rows(f"SELECT {EVENT_COLS} FROM {EVENT_FROM} WHERE {sql_where} ORDER BY e.ts {order} LIMIT ? OFFSET ?",
                  (*args, min(limit, 500), offset))
     return {"total": total, "items": items}
 
 
-def search_events(q, sql_where, args, limit, offset):
-    """Cảnh báo vùng xếp theo mức giống mô tả (vector CLIP + màu của ảnh cắt), giống nhất trước. Mô tả nói rõ
-    loại ("ô tô trắng", "chó") thì chỉ tìm trong cảnh báo loại đó."""
+@app.get("/api/events/alerts")
+async def event_alerts(after: int = 0, wait: float = 25):
+    """Cảnh báo đã gửi Telegram có id > after, để app Android TV hiện ô báo ở góc màn hình.
+    Chưa có thì giữ kết nối chờ tối đa wait giây (long-poll). after=0: chỉ trả id mới nhất để app bắt đầu từ đó,
+    không hiện lại cảnh báo cũ. Worker ghi sự kiện tuần tự (SQLite một người ghi) nên id hiện ra theo thứ tự."""
+    max_id = lambda: db.execute("SELECT COALESCE(MAX(id), 0) FROM events").fetchone()[0]
+    if after <= 0:
+        return {"last": max_id(), "items": []}
+    deadline = time.time() + max(0.0, min(wait, 55))
+    while True:
+        top = max_id()  # lấy trước: sự kiện ghi sau lúc này có id > top, lần hỏi sau vẫn thấy
+        items = rows(f"SELECT {EVENT_COLS} FROM {EVENT_FROM} WHERE e.id > ? AND e.id <= ? AND e.notified = 1"
+                     f"{cam_in('e.camera')} ORDER BY e.id LIMIT 10", (after, top))
+        if items:
+            return {"last": items[-1]["id"] if len(items) == 10 else top, "items": items}
+        if time.time() >= deadline:
+            return {"last": max(top, after), "items": []}
+        await asyncio.sleep(1)
+
+
+def search_events(q, sql_where, args, limit, offset, sort=""):
+    """Cảnh báo vùng khớp mô tả (vector CLIP + màu của ảnh cắt): lấy các ảnh giống nhất, rồi xếp giống nhất trước
+    (sort="sim") hoặc theo giờ, mới nhất / cũ nhất trước. Mô tả nói rõ loại ("ô tô trắng", "chó") thì chỉ tìm
+    trong cảnh báo loại đó."""
     prompts, constraints, groups, contrast = search.describe(q)
     labels = [GROUP_LABELS[g] for g in sorted(groups) if g in GROUP_LABELS]
     like = f" AND ({' OR '.join('e.label LIKE ?' for _ in labels)})" if labels else ""
-    found = db.execute(f"SELECT e.id, e.clip_emb, e.colors FROM events e WHERE {sql_where} AND e.kind = 'zone'"
+    found = db.execute(f"SELECT e.id, e.ts, e.clip_emb, e.colors FROM events e WHERE {sql_where} AND e.kind = 'zone'"
                        f" AND length(e.clip_emb) = {search.DIM * 2}{like}",
                        (*args, *(f"%{l}%" for l in labels))).fetchall()
     if not found:
@@ -1159,6 +1184,9 @@ def search_events(q, sql_where, args, limit, offset):
         scores = base + margin
     order = np.argsort(-scores)
     keep = order[ok[order]][:SEARCH_MAX]
+    if sort != "sim":
+        ts = np.array([r["ts"] for r in found])[keep]
+        keep = keep[np.argsort(ts if sort == "old" else -ts, kind="stable")]
     page = [(found[i]["id"], float(scores[i])) for i in keep[offset:offset + limit]]
     if not page:
         return {"total": len(keep), "items": []}
@@ -1557,6 +1585,8 @@ def recordings_status():
     cams = visible_cams()
     if cams is not None:
         st["cameras"] = {k: v for k, v in st.get("cameras", {}).items() if k in cams}
+        if "s3" in st:
+            st["s3"]["cameras"] = {k: v for k, v in st["s3"].get("cameras", {}).items() if k in cams}
     st["limit_gb"] = rec_limit_gb(get_settings(db))
     st["recorder_alive"] = bool(st.get("updated")) and time.time() - st["updated"] < 180
     return st
@@ -1564,14 +1594,19 @@ def recordings_status():
 
 @app.get("/api/recordings/{cam}/days")
 def recording_days(cam: str):
+    """Các ngày có video; s3 = số phút của ngày đó đang nằm trên S3 (đã chuyển khỏi máy)."""
     d = rec_cam_dir(cam)
-    if not d.is_dir():
-        return []
+    remote = s3store.days(cam)
+    local = {}
+    if d.is_dir():
+        for day in os.scandir(d):
+            if day.is_dir() and DATE_RE.match(day.name):
+                local[day.name] = sum(1 for f in os.scandir(day.path) if REC_FILE.match(f.name))
     days = []
-    for day in sorted((x for x in os.scandir(d) if x.is_dir() and DATE_RE.match(x.name)), key=lambda x: x.name):
-        n = sum(1 for f in os.scandir(day.path) if REC_FILE.match(f.name))
+    for day in sorted(set(local) | set(remote)):
+        n = local.get(day, 0) + remote.get(day, 0)
         if n:
-            days.append({"date": day.name, "files": n})
+            days.append({"date": day, "files": n, "s3": remote.get(day, 0)})
     return days
 
 
@@ -1582,10 +1617,11 @@ def recording_day(cam: str, day: str):
     if not DATE_RE.match(day):
         raise HTTPException(400, "Ngày phải có dạng YYYY-MM-DD")
     d = rec_cam_dir(cam) / day
-    if not d.is_dir():
+    remote = s3store.day_segs(cam, day)  # phút đã chuyển lên S3: file không còn trên máy, ảnh thu nhỏ vẫn còn
+    if not d.is_dir() and not remote:
         return []
-    present = {f.name for f in os.scandir(d)}
-    names = sorted(n for n in present if REC_FILE.match(n))
+    present = {f.name for f in os.scandir(d)} if d.is_dir() else set()
+    names = sorted({n for n in present if REC_FILE.match(n)} | set(remote))
     try:
         motion = json.loads((d / "motion.json").read_text())
     except (OSError, ValueError):
@@ -1594,16 +1630,41 @@ def recording_day(cam: str, day: str):
     segs = []
     for i, (name, t) in enumerate(zip(names, starts)):
         gap = starts[i + 1] - t if i + 1 < len(starts) else None
+        on_s3 = name in remote and name not in present
         if gap is not None and gap <= REC_SEGMENT + 30:
             dur = gap
+        elif on_s3:  # chỉ phút đã ghi xong mới được đẩy lên
+            dur = remote[name] or REC_SEGMENT
         # trước chỗ ngắt quãng (hoặc file cuối) có thể là file đang ghi / ghi dở: chỉ lấy khi đã ghi xong
         elif mp4_complete(d / name):
             dur = REC_SEGMENT
         else:
             continue
         stem = name[:-4]
-        segs.append({"t": t, "d": dur, "f": name, "m": motion.get(stem), "th": f"{stem}.jpg" in present})
+        seg = {"t": t, "d": dur, "f": name, "m": motion.get(stem), "th": f"{stem}.jpg" in present}
+        if on_s3:
+            seg["s3"] = 1
+        segs.append(seg)
     return segs
+
+
+@app.get("/rec/{cam}/{day}/s3/{name}")
+def recording_from_s3(cam: str, day: str, name: str):
+    """Phát một phút đã chuyển lên S3: tải về, giải mã vào bộ đệm trên máy chủ rồi gửi như file thường (tua bằng Range).
+    Quyền xem như /rec/ (middleware kiểm tra quyền Xem lại và camera trong đường dẫn)."""
+    if not DATE_RE.match(day) or not REC_FILE.match(name):
+        raise HTTPException(404, "Không có video này")
+    rec_cam_dir(cam)
+    c = s3store.config(get_settings(db))
+    if not c:
+        raise HTTPException(404, "Chưa cấu hình lưu trữ S3")
+    try:
+        path = s3store.fetch(c, cam, day, name)
+    except FileNotFoundError:
+        raise HTTPException(404, "Không có video này trên S3")
+    except s3store.S3Error as e:
+        raise HTTPException(502, f"Không tải được video từ S3: {e}")
+    return FileResponse(path, media_type="video/mp4", headers={"Cache-Control": "private, max-age=86400"})
 
 
 class RecordingDelete(BaseModel):
@@ -1618,6 +1679,8 @@ def delete_recordings(cam: str, day: str, body: RecordingDelete, request: Reques
         raise HTTPException(400, "Ngày phải có dạng YYYY-MM-DD")
     d = rec_cam_dir(cam) / day
     deleted = skipped = 0
+    remote = s3store.day_segs(cam, day)
+    on_s3 = []
     for name in set(body.files):
         if not REC_FILE.match(name):
             raise HTTPException(400, f"Tên file không hợp lệ: {name}")
@@ -1628,11 +1691,24 @@ def delete_recordings(cam: str, day: str, body: RecordingDelete, request: Reques
                 continue
             path.unlink()
         except FileNotFoundError:
+            if name in remote:
+                on_s3.append(name)
             continue
         (d / f"{name[:-4]}.jpg").unlink(missing_ok=True)
         start = file_start(day, name)
         note_skip(cam, start, start + SEGMENT + 5)  # người dùng cố ý xoá: không tự lấy lại từ thẻ nhớ
         deleted += 1
+    if on_s3:
+        c = s3store.config(get_settings(db))
+        if not c:
+            raise HTTPException(400, "Chưa cấu hình S3 nên không xoá được các phút đang nằm trên S3")
+        try:
+            s3store.delete(c, [(cam, day, n) for n in on_s3])
+        except s3store.S3Error as e:
+            raise HTTPException(502, f"Không xoá được trên S3: {e}")
+        for name in on_s3:
+            (d / f"{name[:-4]}.jpg").unlink(missing_ok=True)
+        deleted += len(on_s3)
     if deleted:
         print(f"{request.state.user['username'] or 'admin'} xoá {deleted} video {cam}/{day}", flush=True)
     return {"deleted": deleted, "skipped": skipped}
@@ -1819,14 +1895,16 @@ HLS_TYPES = {"playlist.m3u8": "application/vnd.apple.mpegurl", "init.mp4": "vide
 
 
 @app.get("/api/live/{cam}/hls")
-def hls_start(cam: str, request: Request):
+def hls_start(cam: str, request: Request, sd: int = 0):
+    """sd=1: luồng phụ chất lượng thấp (ô nhỏ góc màn hình của app TV)."""
     check_cam(cam)
     now = time.time()
     for k in [k for k, t in hls_tokens.items() if t["until"] < now]:
         del hls_tokens[k]
     tk = secrets.token_urlsafe(24)
     cookie = request.cookies.get(SESSION_COOKIE)
-    hls_tokens[tk] = {"cam": cam, "username": request.state.user["username"], "until": now + HLS_TTL, "ids": set(),
+    hls_tokens[tk] = {"cam": cam, "src": sd_stream(cam) if sd else cam,
+                      "username": request.state.user["username"], "until": now + HLS_TTL, "ids": set(),
                       "session": token_hash(cookie) if cookie else None}
     return {"url": f"/hls/{tk}/stream.m3u8"}
 
@@ -1857,7 +1935,7 @@ def hls_forward(path: str, params: dict, media_type: str) -> Response:
 def hls_master(tk: str):
     t = hls_entry(tk)
     # mp4=flac: tiếng G.711 của camera đổi sang FLAC, loại iPhone phát được trong fMP4
-    resp = hls_forward("stream.m3u8", {"src": t["cam"], "mp4": "flac"}, HLS_TYPES["playlist.m3u8"])
+    resp = hls_forward("stream.m3u8", {"src": t["src"], "mp4": "flac"}, HLS_TYPES["playlist.m3u8"])
     if m := re.search(rb"id=(\w+)", resp.body):
         t["ids"].add(m[1].decode())
     return resp
@@ -2051,7 +2129,19 @@ class SettingsIn(BaseModel):
     ai_plates: str | None = None       # kiểm tra lại biển OCR đã đọc
     ai_read_missed: bool | None = None # đọc biển OCR trên máy thấy nhưng không đọc ra
     ai_min_ocr: float | None = None    # biển OCR đọc được dưới mức này: quá mờ, không gửi AI
+    ai_read_missed_cams: list[str] | None = None  # chỉ đọc biển bỏ sót cho các camera này ([] = mọi camera)
+    ai_read_missed_daily: int | None = None       # tối đa bấy nhiêu ảnh biển bỏ sót gửi AI mỗi ngày (0 = không giới hạn)
+    plate_fast: bool | None = None     # dùng bộ đọc biển VN (mô hình tự huấn luyện, chạy trên máy chủ)
+    plate_fast_sure: float | None = None  # bộ đọc biển VN tin cậy từ mức này thì chốt biển ngay
     rec_max_gb: float | None = None    # giới hạn dung lượng video ghi hình, đầy thì xoá file cũ nhất
+    s3_enabled: bool | None = None     # ổ đầy thì đẩy video cũ lên S3 thay vì xoá
+    s3_endpoint: str | None = None     # "" = Amazon S3; R2 / B2 / MinIO thì nhập địa chỉ
+    s3_region: str | None = None
+    s3_bucket: str | None = None
+    s3_access_key: str | None = None   # None = giữ nguyên, "" = xoá
+    s3_secret_key: str | None = None   # None = giữ nguyên, "" = xoá
+    s3_max_gb: float | None = None     # kho S3 vượt mức này thì xoá phút cũ nhất trên S3
+    s3_reserve_gb: float | None = None # chừa trên máy để vẫn ghi được khi mất mạng không đẩy lên S3
 
 
 def put_setting(key, value):
@@ -2083,8 +2173,49 @@ def read_settings():
         "watch_people": [r[0] for r in db.execute("SELECT id FROM people WHERE notify = 1")],
         "watch_plates": [normalize_plate(k) or k for k in split(s.get("watch_plates", ""))],
         "rec_max_gb": rec_limit_gb(s),
+        **s3_settings(s),
         **ai_settings(s),
+        **plate_reader_settings(s),
     }
+
+
+def plate_reader_settings(s):
+    """Bộ đọc biển VN chạy trên máy chủ: file mô hình worker đang dùng (kèm ghi chú phiên bản nếu có) và số biển
+    mỗi bộ đọc đã chốt hôm nay."""
+    path = Path(os.environ.get("LPR_FAST_MODEL", MODELS_DIR / "plate_ocr_vn.onnx"))
+    model = None
+    if path.exists():
+        model = {"name": path.name, "updated": path.stat().st_mtime}
+        try:  # ghi chú đi kèm: plate_ocr_vn.json (phiên bản, ngày huấn luyện, độ chính xác khi chấm)
+            model.update(json.loads(path.with_suffix(".json").read_text(encoding="utf-8")))
+        except (OSError, ValueError):
+            pass
+    today = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
+    counts = dict(db.execute("SELECT CASE WHEN reader IS NOT NULL THEN reader WHEN ai_status = 'read' THEN 'ai'"
+                             " ELSE 'other' END, COUNT(*) FROM sightings WHERE first_seen >= ? GROUP BY 1",
+                             (today,)).fetchall())
+    try:
+        sure = float(s.get("plate_fast_sure") or 0.95)
+    except ValueError:
+        sure = 0.95
+    return {"plate_fast": s.get("plate_fast", "1") != "0", "plate_fast_sure": sure,
+            "plate_fast_model": model, "plate_fast_today": counts,
+            "plate_fast_disabled_env": os.environ.get("LPR_FAST", "1") == "0"}
+
+
+def s3_settings(s):
+    ak = s.get("s3_access_key", "")
+    try:
+        s3store.load_key()
+        has_key = True
+    except s3store.S3Error:
+        has_key = False
+    return {"s3_enabled": s.get("s3_enabled") == "1", "s3_endpoint": s.get("s3_endpoint", ""),
+            "s3_region": s.get("s3_region") or s3store.DEFAULT_REGION, "s3_bucket": s.get("s3_bucket", ""),
+            "s3_access_key_hint": f"{ak[:4]}…{ak[-4:]}" if len(ak) > 8 else ("đã nhập" if ak else ""),
+            "s3_secret_set": bool(s.get("s3_secret_key")),
+            "s3_max_gb": float(s.get("s3_max_gb") or s3store.DEFAULT_MAX_GB), "s3_has_key": has_key,
+            "s3_reserve_gb": float(s.get("s3_reserve_gb") or s3store.DEFAULT_RESERVE_GB)}
 
 
 def ai_settings(s):
@@ -2105,6 +2236,14 @@ def ai_settings(s):
                              " GROUP BY ai_status", (today,)).fetchall())
     cands = dict(db.execute("SELECT COALESCE(status, 'pending'), COUNT(*) FROM plate_candidates WHERE ts >= ?"
                             " GROUP BY 1", (today,)).fetchall())
+    # ảnh biển bỏ sót AI đã xem hôm nay theo camera (ảnh AI đọc ra thì thành lần xuất hiện, ảnh còn lại giữ trạng thái)
+    since = max(today, float(s.get("ai_read_missed_since") or 0))
+    missed = {}
+    for cam, n in db.execute(
+            "SELECT camera, COUNT(*) FROM plate_candidates WHERE ts >= ? AND status IN ('unreadable', 'duplicate', 'error')"
+            " GROUP BY camera UNION ALL SELECT camera, COUNT(*) FROM sightings WHERE first_seen >= ? AND ai_status = 'read'"
+            " AND reader IS NULL GROUP BY camera", (since, since)).fetchall():
+        missed[cam] = missed.get(cam, 0) + n
     pending = db.execute("SELECT COUNT(*) FROM visits WHERE maybe_visitor IS NOT NULL AND ai_verdict IS NULL"
                          " AND maybe_visitor IN (SELECT id FROM visitors)").fetchone()[0]
     return {
@@ -2114,6 +2253,9 @@ def ai_settings(s):
         "ai_visits": s.get("ai_visits", "off"), "ai_plates": s.get("ai_plates", "off"),
         "ai_read_missed": s.get("ai_read_missed", "1") == "1",
         "ai_min_ocr": float(s.get("ai_min_ocr") or ai.DEFAULT_MIN_OCR),
+        "ai_read_missed_cams": [c for c in s.get("ai_read_missed_cams", "").split(",") if c],
+        "ai_read_missed_daily": int(float(s.get("ai_read_missed_daily") or 0)),
+        "ai_read_missed_since": float(s.get("ai_read_missed_since") or 0), "ai_missed_today": missed,
         "ai_state": state, "ai_pending": pending,
         "ai_today": {"visits": visits, "merged": merged, "plates": plates, "candidates": cands},
     }
@@ -2149,6 +2291,42 @@ def save_settings(body: SettingsIn):
             raise HTTPException(400, "Chế độ AI không hợp lệ")
     if "ai_min_ocr" in v:
         v["ai_min_ocr"] = min(0.9, max(0.0, v["ai_min_ocr"]))
+    if "ai_read_missed_cams" in v:
+        cams = {r[0] for r in db.execute("SELECT id FROM cameras")}
+        v["ai_read_missed_cams"] = [c for c in v["ai_read_missed_cams"] if c in cams]
+    if "ai_read_missed_daily" in v:
+        v["ai_read_missed_daily"] = min(100000, max(0, v["ai_read_missed_daily"]))
+    if v.get("ai_read_missed") and get_settings(db).get("ai_read_missed", "1") != "1":
+        put_setting("ai_read_missed_since", f"{time.time():.0f}")  # vừa bật lại: chỉ đọc ảnh mới, bỏ qua ảnh tồn đọng
+    if "plate_fast_sure" in v:
+        v["plate_fast_sure"] = min(0.99, max(0.8, v["plate_fast_sure"]))
+    for k in ("s3_endpoint", "s3_region", "s3_bucket", "s3_access_key", "s3_secret_key"):
+        if k in v:
+            v[k] = v[k].strip()
+    if v.get("s3_endpoint") and not v["s3_endpoint"].startswith(("https://", "http://")):
+        raise HTTPException(400, "Địa chỉ S3 phải bắt đầu bằng https://")
+    if v.get("s3_bucket") and not s3store.BUCKET_RE.match(v["s3_bucket"]):
+        raise HTTPException(400, "Tên bucket chỉ gồm chữ thường, số, dấu chấm, gạch ngang (3–63 ký tự)")
+    if "s3_max_gb" in v:
+        if not 1 <= v["s3_max_gb"] <= 1_000_000:
+            raise HTTPException(400, "Giới hạn S3 phải từ 1 GB")
+        v["s3_max_gb"] = round(v["s3_max_gb"])
+    if "s3_reserve_gb" in v:
+        lim = rec_limit_gb({**get_settings(db), **({"rec_max_gb": v["rec_max_gb"]} if "rec_max_gb" in v else {})})
+        if not 1 <= v["s3_reserve_gb"] <= lim / 2:
+            raise HTTPException(400, f"Vùng dự phòng phải từ 1 tới {lim / 2:.0f} GB (một nửa giới hạn video)")
+        v["s3_reserve_gb"] = round(v["s3_reserve_gb"])
+    if v.get("s3_enabled"):
+        merged = {**get_settings(db), **{k: str(x) for k, x in v.items() if k.startswith("s3_")}}
+        if not (merged.get("s3_access_key") and merged.get("s3_secret_key")):
+            raise HTTPException(400, "Nhập access key và secret key trước khi bật lưu S3")
+        if not merged.get("s3_bucket"):
+            raise HTTPException(400, "Nhập tên bucket trước khi bật lưu S3")
+        try:
+            s3store.ensure_bucket(s3store.config(merged))
+            s3store.load_key(create=True)  # tạo khoá ngay để người dùng tải bản sao lưu trước khi có video trên S3
+        except s3store.S3Error as e:
+            raise HTTPException(400, str(e))
     if "rec_max_gb" in v:
         REC_DIR.mkdir(parents=True, exist_ok=True)
         disk_gb = shutil.disk_usage(REC_DIR).total / 1e9
@@ -2244,6 +2422,59 @@ def ai_test():
         raise HTTPException(400, f"AI báo lỗi: {e}")
     return {"reply": text.strip()[:300], "tokens": tokens, "cost": cost, "seconds": round(time.time() - t, 1),
             "with_image": bool(r)}
+
+
+@app.post("/api/settings/s3/test")
+def s3_test():
+    """Tạo bucket nếu tên còn trống, rồi ghi / đọc / xoá thử một object 8 MB đã mã hoá, đo tốc độ mạng tới S3."""
+    s = get_settings(db)
+    if not (s.get("s3_access_key") and s.get("s3_secret_key")):
+        raise HTTPException(400, "Nhập access key và secret key")
+    if not s.get("s3_bucket"):
+        raise HTTPException(400, "Nhập tên bucket")
+    c = s3store.config(s)
+    try:
+        created = s3store.ensure_bucket(c)
+        return {**s3store.test(c), "bucket": c["bucket"], "region": c["region"], "created": created}
+    except s3store.S3Error as e:
+        raise HTTPException(400, str(e))
+
+
+class BucketCheck(BaseModel):
+    bucket: str
+
+
+@app.post("/api/settings/s3/check-bucket")
+def s3_check_bucket(body: BucketCheck):
+    """Tên bucket còn trống không (dùng key đã lưu). Chỉ kiểm tra, không tạo."""
+    name = body.bucket.strip()
+    if not s3store.BUCKET_RE.match(name) or ".." in name:
+        return {"status": "invalid", "message": "Tên chỉ gồm chữ thường, số, dấu chấm, gạch ngang, 3–63 ký tự, "
+                                               "bắt đầu và kết thúc bằng chữ hoặc số"}
+    s = get_settings(db)
+    if not (s.get("s3_access_key") and s.get("s3_secret_key")):
+        raise HTTPException(400, "Nhập và lưu access key, secret key trước")
+    c = s3store.config({**s, "s3_bucket": name})
+    try:
+        status, region = s3store.bucket_status(c)
+    except s3store.S3Error as e:
+        raise HTTPException(400, str(e))
+    msg = {"free": "Tên còn trống: sẽ tạo bucket khi bấm “Thử kết nối” hoặc khi bật lưu S3",
+           "mine": f"Bucket này đã có trong tài khoản của bạn{f' (vùng {region})' if region else ''}: dùng được",
+           "taken": "Tên này đã có người khác dùng, chọn tên khác"}[status]
+    return {"status": status, "region": region, "message": msg}
+
+
+@app.get("/api/settings/s3/key")
+def s3_key_backup(request: Request):
+    """Bản sao khoá giải mã video trên S3 (chỉ admin). Mất khoá này là không mở được video trên S3 nữa."""
+    if not request.state.user["is_admin"]:
+        raise HTTPException(403, "Chỉ admin tải được khoá")
+    if not s3store.KEY_FILE.exists():
+        raise HTTPException(404, "Chưa có khoá (bật lưu S3 để tạo)")
+    print(f"{request.state.user['username'] or 'admin'} tải bản sao khoá S3", flush=True)
+    return FileResponse(s3store.KEY_FILE, media_type="text/plain", filename="camera-ai-s3.key",
+                        headers={"Cache-Control": "no-store"})
 
 
 # ---------- route riêng của từng máy (tuỳ chọn) ----------

@@ -238,6 +238,7 @@ MIGRATIONS = [
     ("cameras", "record_audio", "INTEGER NOT NULL DEFAULT 1"),    # ghi kèm tiếng (khi bật ghi hình)
     ("cameras", "talk_enabled", "INTEGER NOT NULL DEFAULT 0"),    # nút nói qua loa camera khi xem trực tiếp
     ("users", "cameras", "TEXT NOT NULL DEFAULT ''"),  # camera được xem, cách nhau bởi dấu phẩy; '' = tất cả
+    ("sightings", "reader", "TEXT"),  # bộ đọc đã chốt biển: 'fast' (mô hình biển VN trên máy) / 'ocr' (RapidOCR); AI: NULL
 ]
 
 

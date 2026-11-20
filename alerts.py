@@ -174,8 +174,10 @@ class ZoneMonitor:
     """
 
     PRESENT_TTL = 30      # vật đang di chuyển: mất dấu quá lâu thì coi như đã rời vùng
-    PARKED_TTL = 300      # vật đứng yên lâu (xe đỗ): chịu được bị che khuất / nhận sót lâu hơn
+    PARKED_TTL = 300      # xe đứng yên lâu (xe đỗ): chịu được bị che khuất / nhận sót lâu hơn
     PARKED_AFTER = 60     # có mặt liên tục bao lâu thì coi là đứng yên
+    # người: nhớ đúng bằng "thời gian chờ" của vùng (cài trong trang Camera), không áp dụng kiểu xe đỗ 5 phút —
+    # người đứng lâu ở cổng rồi đi, người khác tới đúng chỗ đó vẫn được báo
     BASELINE = 20
     STALL = 25            # không có khung nào lâu hơn (khung định kỳ là 10 s) = mất luồng / vừa khởi động
     ONE_FRAME_CONF = 0.6  # vùng trong cài đặt zone_one_frame: người chắc từ mức này thì báo ngay từ 1 khung
@@ -183,7 +185,7 @@ class ZoneMonitor:
     def __init__(self, conn, policy, camera_names):
         self.conn, self.policy, self.camera_names = conn, policy, camera_names
         self.zones = defaultdict(list)       # camera -> [zone]
-        self.present = defaultdict(list)     # zone id -> [[bbox, last_seen, hits, recorded, since]]
+        self.present = defaultdict(list)     # zone id -> [[bbox, last_seen, hits, recorded, since, group]]
         self.last_frame = {}                 # camera -> lúc xử lý khung gần nhất
         self.baseline_until = {}             # camera / zone id -> hết giai đoạn học cảnh
 
@@ -215,8 +217,10 @@ class ZoneMonitor:
         self.last_frame[cam] = now
         for z in self.zones.get(cam, []):
             present = self.present[z["id"]]
-            present[:] = [p for p in present
-                          if now - p[1] < (self.PARKED_TTL if p[1] - p[4] > self.PARKED_AFTER else self.PRESENT_TTL)]
+            person_ttl = float(z.get("cooldown") or 0) or self.PRESENT_TTL
+            present[:] = [p for p in present if now - p[1] < (
+                person_ttl if p[5] == "person" else
+                self.PARKED_TTL if p[1] - p[4] > self.PARKED_AFTER else self.PRESENT_TTL)]
             zone_start = self.baseline_until.setdefault(z["id"], now + self.BASELINE)
             quiet = now < max(self.baseline_until.get(cam, 0), zone_start)
             poly = (z["points"] * [w, h]).astype(np.int32)
@@ -231,9 +235,9 @@ class ZoneMonitor:
                     continue
                 p = next((p for p in present if same_object(p[0], box)), None)
                 if p is None:
-                    p = [box, now, 0, quiet, now]  # vật có sẵn lúc học cảnh: coi như đã ghi
+                    p = [box, now, 0, quiet, now, group]  # vật có sẵn lúc học cảnh: coi như đã ghi
                     present.append(p)
-                p[0], p[1] = box, now
+                p[0], p[1], p[5] = box, now, group
                 p[2] += 1
                 # cần thấy ở 2 khung liên tiếp để tránh báo nhầm do bóng / nhiễu
                 sure = z.get("one_frame") and group == "person" and conf >= self.ONE_FRAME_CONF

@@ -22,7 +22,8 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from backfill import Backfill, add_outage
+import s3store
+from backfill import Backfill, add_outage, mp4_duration
 from common import GO2RTC_API, REC_DIR, REC_STATUS, RTSP_HOST, connect, get_settings, init_db, rec_limit_gb
 
 CHECK_EVERY = 10          # giây giữa 2 lần kiểm tra camera
@@ -423,7 +424,10 @@ class Thumbs:
             for day in days:
                 if day in self.done_days:
                     continue
-                names = sorted((f.name for f in os.scandir(day) if f.name.endswith(".mp4")), reverse=True)
+                try:
+                    names = sorted((f.name for f in os.scandir(day) if f.name.endswith(".mp4")), reverse=True)
+                except FileNotFoundError:  # Offload vừa xoá thư mục ngày (hết hạn trên S3)
+                    continue
                 mfile = Path(day) / MOTION_FILE
                 try:
                     motion = json.loads(mfile.read_text())
@@ -473,22 +477,157 @@ def scan():
     files = []
     if not REC_DIR.exists():
         return files
+    # luồng đẩy S3 (Offload) xoá file / thư mục ngày cùng lúc: file biến mất giữa chừng thì bỏ qua
     for cam in os.scandir(REC_DIR):
         if not cam.is_dir():
             continue
-        for day in os.scandir(cam.path):
+        try:
+            days = list(os.scandir(cam.path))
+        except FileNotFoundError:
+            continue
+        for day in days:
             if not day.is_dir():
                 continue
-            for f in os.scandir(day.path):
+            try:
+                entries = list(os.scandir(day.path))
+            except FileNotFoundError:
+                continue
+            for f in entries:
                 if f.name.endswith(".mp4"):
-                    files.append((f"{day.name}/{f.name}", cam.name, f.path, f.stat().st_size))
+                    try:
+                        files.append((f"{day.name}/{f.name}", cam.name, f.path, f.stat().st_size))
+                    except FileNotFoundError:
+                        pass
     return files
 
 
-def cleanup(limit_gb: float, recorders: dict):
+class Offload(threading.Thread):
+    """Bật lưu S3: ổ sắp đầy thì đẩy các phút cũ nhất lên S3 (mã hoá) rồi mới xoá trên máy, thay vì xoá luôn.
+    Kho S3 vượt giới hạn thì xoá các phút cũ nhất trên S3. cleanup() mỗi phút giao danh sách file và số byte cần dọn."""
+
+    def __init__(self):
+        super().__init__(daemon=True, name="s3-offload")
+        self.lock = threading.Lock()
+        self.cfg: dict | None = None  # cấu hình S3 khi đã bật, main() cập nhật mỗi vòng
+        self.todo: list = []          # [(khoá "ngày/tên", camera, đường dẫn, byte)], cũ nhất trước
+        self.need = 0.0               # số byte còn phải chuyển khỏi ổ
+        self.busy: str | None = None  # file đang đẩy: cleanup() không xoá
+        self.error: str | None = None
+        self.error_at = 0.0
+        self.sent = [0, 0]            # [số phút, byte] đã đẩy từ lúc recorder chạy
+        self.last_cap = 0.0
+        self.stopping = False
+
+    def plan(self, todo: list, need: float):
+        with self.lock:
+            self.todo, self.need = todo, need
+
+    def next_job(self):
+        with self.lock:
+            while self.todo and self.need > 0:
+                job = self.todo.pop(0)
+                if os.path.exists(job[2]):
+                    return job
+        return None
+
+    def fail(self, msg: str):
+        if msg != self.error or time.time() - self.error_at > 3600:
+            print(f"{datetime.now():%H:%M:%S}  [s3] lỗi: {msg}", flush=True)
+        self.error, self.error_at = msg, time.time()
+
+    def run(self):
+        last_log, logged = time.time(), [0, 0]
+        while not self.stopping:
+            cfg = self.cfg
+            job = self.next_job() if cfg else None
+            if job:
+                key, cam, path, size = job
+                day, name = key.split("/")
+                dur = mp4_duration(path)
+                self.busy = path
+                try:
+                    if dur is None:  # ghi dở / hỏng, không phát được: như trước, xoá luôn
+                        os.remove(path)
+                    else:
+                        s3store.upload(cfg, cam, day, name, Path(path), dur)
+                        os.remove(path)  # ảnh thu nhỏ .jpg giữ lại trên máy
+                        self.sent[0] += 1
+                        self.sent[1] += size
+                        self.error = None
+                except FileNotFoundError:
+                    pass
+                except Exception as e:  # mất mạng, sai key...: chờ rồi thử lại, cleanup() vẫn xoá nếu ổ quá đầy
+                    self.fail(str(e) if isinstance(e, s3store.S3Error) else f"{type(e).__name__}: {e}")
+                    self.busy = None
+                    time.sleep(60)
+                    continue
+                finally:
+                    self.busy = None
+                with self.lock:
+                    self.need -= size
+                if time.time() - last_log >= 600 and self.sent[0] > logged[0]:
+                    n, b = self.sent[0] - logged[0], self.sent[1] - logged[1]
+                    print(f"{datetime.now():%H:%M:%S}  [s3] đã đẩy {n} phút ({b / GB:.1f} GB) lên S3, "
+                          f"còn {max(0.0, self.need) / GB:.1f} GB", flush=True)
+                    last_log, logged = time.time(), list(self.sent)
+                continue
+            if cfg and time.time() - self.last_cap >= 60:
+                self.last_cap = time.time()
+                try:
+                    self.enforce_cap(cfg)
+                except Exception as e:
+                    self.fail(str(e) if isinstance(e, s3store.S3Error) else f"{type(e).__name__}: {e}")
+            time.sleep(5)
+
+    def enforce_cap(self, cfg: dict):
+        total, _ = s3store.count()
+        if total <= cfg["max_gb"] * GB:
+            return
+        excess = total - (cfg["max_gb"] - 1) * GB  # xoá xuống dưới giới hạn 1 GB để không phải xoá mỗi phút
+        rows, acc = [], 0
+        for cam, day, name, size in s3store.oldest(20000):
+            if acc >= excess:
+                break
+            rows.append((cam, day, name))
+            acc += size
+        freed = s3store.delete(cfg, rows)
+        for cam, day, name in rows:
+            d = REC_DIR / cam / day
+            try:
+                os.remove(d / f"{name[:-4]}.jpg")
+            except OSError:
+                pass
+        for cam, day in {(r[0], r[1]) for r in rows}:
+            d = REC_DIR / cam / day
+            if d.is_dir() and not any(f.name.endswith(".mp4") for f in os.scandir(d)) and not s3store.has_day(cam, day):
+                remove_day(str(d))
+        print(f"{datetime.now():%H:%M:%S}  [s3] đã xoá {freed / GB:.1f} GB video cũ nhất trên S3 "
+              f"(giới hạn {cfg['max_gb']:.0f} GB)", flush=True)
+
+
+def cleanup(limit_gb: float, recorders: dict, offload: Offload | None = None):
     files = scan()
     total = sum(f[3] for f in files)
     free = shutil.disk_usage(REC_DIR).free
+    if offload and offload.cfg:
+        # đẩy các phút cũ nhất lên S3 sớm, để ổ luôn chừa vùng dự phòng (mặc định 20 GB ≈ 5 giờ ghi cả 5 camera):
+        # mất mạng thì video mới ghi vào vùng này, chưa phải xoá gì; có mạng lại thì đẩy bù phần còn nợ.
+        # Chỉ khi mất mạng lâu tới mức đầy cả vùng dự phòng mới phải xoá phút cũ nhất (chưa kịp lên S3) như trước.
+        reserve = offload.cfg["reserve_gb"]
+        need = max(total - (limit_gb - reserve) * GB, (MIN_FREE_GB + reserve) * GB - free, 0)
+        todo = []
+        if need > 0:
+            newest = {}
+            for key, cam, _, _ in files:
+                newest[cam] = max(newest.get(cam, ""), key)
+            acc = 0
+            for f in sorted(files):
+                if acc >= need + GB:
+                    break
+                if newest[f[1]] != f[0]:
+                    todo.append(f)
+                    acc += f[3]
+        offload.plan(todo, need)
     # vượt giới hạn thì xoá xuống dưới 1 GB (để không phải xoá mỗi phút); ổ sắp đầy thì xoá thêm cho đủ chỗ trống
     excess = total - (limit_gb - 1) * GB if total > limit_gb * GB else 0
     excess = max(excess, MIN_FREE_GB * GB - free)
@@ -500,7 +639,7 @@ def cleanup(limit_gb: float, recorders: dict):
         for key, cam, path, size in sorted(files):
             if removed >= excess:
                 break
-            if newest[cam] == key:
+            if newest[cam] == key or (offload and offload.busy == path):
                 continue
             try:
                 os.remove(path)
@@ -512,16 +651,20 @@ def cleanup(limit_gb: float, recorders: dict):
             except OSError:
                 pass
         print(f"{datetime.now():%H:%M:%S}  [dọn] đã xoá {removed / GB:.1f} GB video cũ "
-              f"(giới hạn {limit_gb:.0f} GB)", flush=True)
+              f"(giới hạn {limit_gb:.0f} GB){' — chưa kịp đẩy lên S3' if offload and offload.cfg else ''}", flush=True)
         files = scan()
     today = datetime.now()
     keep = {f"{today:%Y-%m-%d}", f"{today + timedelta(days=1):%Y-%m-%d}"}
     for cam in os.scandir(REC_DIR):
         if cam.is_dir():
             for day in os.scandir(cam.path):
-                if day.is_dir() and day.name not in keep and \
-                        not any(f.name.endswith(".mp4") for f in os.scandir(day.path)):
-                    remove_day(day.path)
+                try:
+                    if day.is_dir() and day.name not in keep and \
+                            not any(f.name.endswith(".mp4") for f in os.scandir(day.path)) and \
+                            not s3store.has_day(cam.name, day.name):  # phút đã lên S3: giữ ảnh thu nhỏ, motion.json
+                        remove_day(day.path)
+                except FileNotFoundError:  # Offload vừa xoá thư mục này
+                    pass
 
     per_cam = {}
     for key, cam, _, size in files:
@@ -537,6 +680,16 @@ def cleanup(limit_gb: float, recorders: dict):
     status = {"updated": time.time(), "limit_gb": limit_gb, "bytes": sum(f[3] for f in files),
               "disk_free": shutil.disk_usage(REC_DIR).free, "disk_total": shutil.disk_usage(REC_DIR).total,
               "cameras": per_cam}
+    try:
+        s3_bytes, s3_files = s3store.count()
+        if offload and (offload.cfg or s3_files):
+            status["s3"] = {"enabled": bool(offload.cfg), "bytes": s3_bytes, "files": s3_files,
+                            "max_gb": offload.cfg["max_gb"] if offload.cfg else None, "cameras": s3store.per_cam(),
+                            "reserve_gb": offload.cfg["reserve_gb"] if offload.cfg else None,
+                            "pending": max(0.0, offload.need) if offload.cfg else 0, "sent": offload.sent,
+                            "error": offload.error, "error_at": offload.error_at}
+    except Exception as e:
+        print(f"{datetime.now():%H:%M:%S}  [s3] không đọc được chỉ mục: {e}", flush=True)
     tmp = REC_STATUS.with_suffix(".tmp")
     tmp.write_text(json.dumps(status))
     tmp.replace(REC_STATUS)
@@ -559,13 +712,17 @@ def main():
     thumbs = Thumbs()
     backfill = Backfill(recorders, thumbs, audio_args)
     backfill.start()
+    offload = Offload()
+    offload.start()
     while not stopping:
         conn = connect()
         try:
             wanted = dict(conn.execute("SELECT id, record_audio FROM cameras WHERE record_enabled = 1"))
-            limit_gb = rec_limit_gb(get_settings(conn))
+            settings = get_settings(conn)
         finally:
             conn.close()
+        limit_gb = rec_limit_gb(settings)
+        offload.cfg = s3store.config(settings, need_enabled=True)
         for cam in list(recorders):
             if cam not in wanted:
                 r = recorders.pop(cam)
@@ -582,7 +739,7 @@ def main():
                     print(f"{datetime.now():%H:%M:%S}  {cam:<8}  {'bật' if audio else 'tắt'} ghi tiếng", flush=True)
             r.check()
         if time.time() - last_cleanup >= CLEANUP_EVERY:
-            cleanup(limit_gb, recorders)
+            cleanup(limit_gb, recorders, offload)
             last_cleanup = time.time()
         thumbs.run(THUMB_BUDGET)
         for _ in range(CHECK_EVERY * 2):
@@ -593,6 +750,7 @@ def main():
                     r.quick_check()
             time.sleep(0.5)
     backfill.stopping = True
+    offload.stopping = True
     for r in recorders.values():
         r.removed = True
         r.stop()
