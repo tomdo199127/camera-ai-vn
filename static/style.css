@@ -104,6 +104,10 @@ h2 { font-size: 16px; margin: 0 0 12px; }
 .stats.compact .stat { padding: 8px 10px; }
 .stats.compact .stat .label { font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .stats.compact .stat .value { font-size: 18px; }
+.stat-sum, .filters-toggle { display: none; }
+.det-filters .filters-more { display: contents; }
+.det-date { display: contents; }
+.det-date span { display: none; }
 
 /* ---------- toolbar / form ---------- */
 .toolbar {
@@ -586,6 +590,7 @@ button.danger-text { color: var(--danger); }
 /* ---------- xem lại video ---------- */
 .pb { display: grid; gap: 10px; max-width: 1100px; }
 .pb-bar select { flex: 1 1 160px; min-width: 0; }
+.pb-return { flex: 0 0 auto; padding: 0 12px 2px; font-size: 22px; line-height: 1; }
 .pb-day { position: relative; display: flex; gap: 4px; flex: 0 1 auto; }
 .pb-day input { min-width: 0; }
 .pb-date-btn { min-width: 128px; font-variant-numeric: tabular-nums; }
@@ -656,7 +661,6 @@ button.danger-text { color: var(--danger); }
   position: absolute; top: 4px; right: 4px; min-height: 0; padding: 1px 8px; font-size: 11px;
   background: color-mix(in srgb, var(--surface) 85%, transparent); color: var(--muted);
 }
-.pb-hint { margin: 0; }
 /* lưới ảnh thu nhỏ: các giờ -> các phút */
 .pb-list { display: grid; gap: 8px; margin-top: 4px; }
 .pb-list-head { display: flex; align-items: center; gap: 6px; min-height: 36px; }
@@ -710,7 +714,7 @@ button.danger-text { color: var(--danger); }
 html.pb-lock, html.pb-lock body { overflow: hidden; }
 .pb.immersive { position: fixed; inset: 0; z-index: 30; display: block; max-width: none; background: #000; }
 .pb.immersive .pb-screen { position: absolute; inset: 0; aspect-ratio: auto; border-radius: 0; }
-.pb.immersive :is(.pb-hint, .pb-norec, .pb-list) { display: none !important; }
+.pb.immersive :is(.pb-norec, .pb-list) { display: none !important; }
 .pb.immersive :is(.pb-controls, .pb-timeline) { position: absolute; z-index: 2; transition: opacity .2s; }
 .pb.immersive .pb-controls {
   top: calc(env(safe-area-inset-top) + 8px); right: calc(env(safe-area-inset-right) + 8px);
@@ -727,7 +731,11 @@ html.pb-lock, html.pb-lock body { overflow: hidden; }
 .pb.immersive.bare .pb-clock { bottom: calc(env(safe-area-inset-bottom) + 10px); }
 
 @media (max-width: 760px) {
+  .pb-title { display: none; }
+  .pb-bar { background: none; border: 0; box-shadow: none; padding: 0; margin-bottom: 10px; gap: 6px; }
+  .pb-bar > :is(select, button) { min-height: 40px; }
   .pb-day { flex: 1 1 100%; }
+  .pb-day > button { min-height: 40px; }
   .pb-day input, .pb-date-btn { flex: 1; }
   .pb-controls { flex-wrap: nowrap; gap: 4px; }
   .pb-controls .grow { display: none; }
@@ -770,7 +778,18 @@ html.pb-lock, html.pb-lock body { overflow: hidden; }
   position: absolute; left: 10px; bottom: 10px; display: none; min-height: 0; padding: 3px 9px; border: 0; border-radius: 999px;
   background: rgba(0, 0, 0, .55); color: #fff; font-size: 12px;
 }
-.live-tile.playing .live-stop { display: block; }
+.live-tile.playing :is(.live-stop, .live-snap) { display: block; }
+.live-snap {
+  position: absolute; left: 48px; bottom: 10px; display: none; min-height: 0; padding: 2px 8px; border: 0; border-radius: 999px;
+  background: rgba(0, 0, 0, .55); color: #fff; font-size: 13px;
+}
+.live-snap:hover, .live-stop:hover { background: rgba(0, 0, 0, .75); }
+/* chớp trắng khi chụp ảnh */
+.snap-flash::after {
+  content: ""; position: absolute; inset: 0; background: #fff; pointer-events: none; z-index: 3; animation: snap-flash .35s ease-out forwards;
+}
+@keyframes snap-flash { from { opacity: .7; } to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .snap-flash::after { display: none; } }
 .live-tile header {
   position: absolute; inset: 0 0 auto; display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;
   padding: 10px 12px 28px; background: linear-gradient(rgba(0, 0, 0, .6), transparent); color: #fff;
@@ -826,12 +845,12 @@ html.tv .live-tile { transition: transform .12s; }
 html.tv .live-tile:focus { outline: 3px solid #ffb020; outline-offset: -3px; box-shadow: none; transform: scale(1.01); z-index: 1; }
 html.tv .card[tabindex]:focus { outline-offset: -2px; box-shadow: none; transform: scale(1.02); }
 html.tv .live-tile.zoom:focus, html.tv .live-grid.idle .live-tile:focus { transform: none; outline: none; box-shadow: none; }
-html.tv .live-tile .live-stop, html.tv .live-tile .live-open { display: none !important; }
+html.tv .live-tile :is(.live-stop, .live-snap), html.tv .live-tile .live-open { display: none !important; }
 html.tv .live-grid.compact .live-name b { font-size: 14px; }
 /* Xem lại một camera không ghi hình: chỉ màn hình trực tiếp */
 .pb-norec { display: none; }
 .pb.live-only .pb-norec { display: block; }
-.pb.live-only :is(.pb-timeline, .pb-hint, .pb-list, #pb-back, #pb-fwd, #pb-speed, #pb-dl) { display: none; }
+.pb.live-only :is(.pb-timeline, .pb-list, #pb-back, #pb-fwd, #pb-speed, #pb-dl) { display: none; }
 .pb-bar:has(+ .pb.live-only) .pb-day { visibility: hidden; }
 
 /* ---------- app Android TV ---------- */
@@ -852,3 +871,37 @@ html.app #view:is([data-page="detections"], [data-page="events"]) .card .badge {
 html.app.live-fit #view > .head-row h1 { display: none; }
 .ai-missed-cams { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
 .ai-missed-cams > span { color: var(--muted); }
+
+/* ---------- trang Biển số trên điện thoại: thống kê một hàng, bộ lọc thu gọn ---------- */
+@media (max-width: 760px) {
+  .det-title { display: none; }
+  .det-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-bottom: 10px; }
+  .det-stats .stat { display: none; }
+  .det-stats .stat.stat-sum { display: block; padding: 7px 9px; }
+  .det-stats .label { font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .det-stats .value { font-size: 17px; line-height: 1.3; white-space: nowrap; }
+  .det-stats .value small { font-size: 11px; font-weight: 400; color: var(--muted); }
+  .det-filters { background: none; border: 0; box-shadow: none; padding: 0; margin-bottom: 12px; gap: 6px; flex-wrap: nowrap; }
+  .det-filters input[type=search] { flex: 1; width: auto; min-height: 40px; }
+  .det-filters .filters-toggle { display: block; flex: 0 0 auto; min-height: 40px; white-space: nowrap; }
+  .det-filters .filters-toggle.on { border-color: var(--accent); color: var(--accent); }
+  .det-filters.open { flex-wrap: wrap; }
+  .det-filters .filters-more { display: none; }
+  .det-filters.open .filters-more {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; flex: 1 1 100%;
+    padding: 10px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface);
+  }
+  .det-filters.open .filters-more > select { grid-column: 1 / -1; }
+  .det-filters.open .filters-more > select:is([name=kind], [name=kind] + [name=camera]) { grid-column: auto; }
+  .det-filters .det-date { display: grid; gap: 2px; min-width: 0; }
+  .det-filters .det-date span { display: block; font-size: 11px; color: var(--muted); }
+  /* iOS: ô ngày có bề rộng tối thiểu riêng, chữ căn giữa → tràn sang cột bên cạnh */
+  .det-filters .det-date input {
+    -webkit-appearance: none; appearance: none; display: block; box-sizing: border-box;
+    min-width: 0; width: 100%; min-height: 40px; text-align: left;
+  }
+  .det-filters .det-date input::-webkit-date-and-time-value { text-align: left; }
+  .ev-stats { gap: 6px; margin-bottom: 10px; }
+  .det-filters .filters-more .grow { display: none; }
+  .det-filters .filters-more .check { grid-column: 1 / -1; }
+}

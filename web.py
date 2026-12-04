@@ -102,7 +102,7 @@ LOGIN_FAILS: dict[str, list[float]] = {}  # ip -> thời điểm các lần sai 
 MAX_FAILS, FAIL_WINDOW = 5, 600
 
 # các trang trong menu; thành viên được mở trang nào thì có quyền tương ứng ("users" = quản lý thành viên)
-PAGES = {"playback": "Xem, xem lại", "detections": "Nhận diện", "events": "Cảnh báo",
+PAGES = {"playback": "Xem, xem lại", "detections": "Biển số", "events": "Cảnh báo",
          "people": "Khuôn mặt", "cameras": "Camera", "settings": "Cài đặt",
          "users": "Người dùng"}
 # đầu đường dẫn -> (quyền để đọc, quyền để sửa): có một trong các quyền là được. Một trang hay dùng dữ liệu

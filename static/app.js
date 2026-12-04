@@ -273,32 +273,55 @@ async function route() {
 window.addEventListener("hashchange", route);
 
 // ---------- Nhận diện ----------
+// điện thoại: bộ lọc chỉ hiện ô tìm + nút "Bộ lọc"; bấm mới mở các ô còn lại. Nút ghi số bộ lọc đang bật.
+// Trả về hàm cập nhật nút (gọi lại sau khi xoá lọc / tải lại).
+function collapsibleFilters(form, keys) {
+  const toggle = form.querySelector(".filters-toggle");
+  const mark = () => {
+    const n = keys.filter((k) => form[k].value).length;
+    toggle.textContent = n ? `Bộ lọc · ${n}` : "Bộ lọc";
+    toggle.classList.toggle("on", n > 0);
+  };
+  toggle.onclick = () => toggle.setAttribute("aria-expanded", String(form.classList.toggle("open")));
+  form.addEventListener("change", mark);
+  mark();
+  return mark;
+}
+
+const filterDates = (p) => `
+        <label class="det-date"><span>Từ ngày</span><input type="date" name="date_from" value="${esc(p.date_from || "")}" title="Từ ngày"></label>
+        <label class="det-date"><span>Đến ngày</span><input type="date" name="date_to" value="${esc(p.date_to || "")}" title="Đến ngày"></label>`;
+
 async function viewDetections() {
   const p = readParams();
   const camOpts = cameras.map((c) => `<option value="${esc(c.id)}" ${p.camera === c.id ? "selected" : ""}>${esc(c.name)}</option>`).join("");
   $view.innerHTML = `
-    <h1>Nhận diện biển số</h1>
-    <div class="stats" id="stats"></div>
-    <form class="toolbar" id="filters">
+    <h1 class="det-title">Biển số</h1>
+    <div class="stats det-stats" id="stats"></div>
+    <form class="toolbar det-filters" id="filters">
       <input type="search" name="q" placeholder="Tìm biển số, vd 30A123" value="${esc(p.q || "")}">
-      <select name="camera"><option value="">Tất cả camera</option>${camOpts}</select>
-      <input type="date" name="date_from" value="${esc(p.date_from || "")}" title="Từ ngày">
-      <input type="date" name="date_to" value="${esc(p.date_to || "")}" title="Đến ngày">
-      <select name="sort" aria-label="Sắp xếp">
-        <option value="">Mới nhất trước</option>
-        <option value="oldest" ${p.sort === "oldest" ? "selected" : ""}>Cũ nhất trước</option>
-        <option value="count" ${p.sort === "count" ? "selected" : ""}>Nhiều lần nhất (mỗi biển 1 thẻ)</option>
-      </select>
-      <button class="primary" type="submit">Lọc</button>
-      <button type="button" id="clear">Xoá lọc</button>
-      <span class="grow"></span>
-      <label class="check"><input type="checkbox" id="auto" checked> Tự làm mới</label>
+      <button type="button" id="filters-toggle" class="filters-toggle" aria-expanded="false" aria-controls="filters-more">Bộ lọc</button>
+      <div class="filters-more" id="filters-more">
+        <select name="camera" aria-label="Camera"><option value="">Tất cả camera</option>${camOpts}</select>
+        ${filterDates(p)}
+        <select name="sort" aria-label="Sắp xếp">
+          <option value="">Mới nhất trước</option>
+          <option value="oldest" ${p.sort === "oldest" ? "selected" : ""}>Cũ nhất trước</option>
+          <option value="count" ${p.sort === "count" ? "selected" : ""}>Nhiều lần nhất (mỗi biển 1 thẻ)</option>
+        </select>
+        <button class="primary" type="submit">Lọc</button>
+        <button type="button" id="clear">Xoá lọc</button>
+        <span class="grow"></span>
+        <label class="check"><input type="checkbox" id="auto" checked> Tự làm mới</label>
+      </div>
     </form>
     <div id="list"></div>`;
 
   const form = document.getElementById("filters");
+  const markFilters = collapsibleFilters(form, ["camera", "date_from", "date_to", "sort"]);
   let offset = Number(p.offset || 0);
   const load = async () => {
+    markFilters();
     const f = Object.fromEntries(new FormData(form));
     setParams("#/detections", { ...f, offset: offset || "" });
     const [stats, data] = await Promise.all([
@@ -316,13 +339,18 @@ async function viewDetections() {
   await load();
 }
 
+const fmtNum = (v) => Number(v ?? 0).toLocaleString("vi-VN");
+
 function renderStats(s) {
   document.getElementById("stats").innerHTML = [
     ["Lượt xuất hiện hôm nay", s.today_sightings],
     ["Biển số khác nhau hôm nay", s.today_plates],
     ["Tổng lượt đã lưu", s.total_sightings],
     ["Tổng biển số", s.total_plates],
-  ].map(([l, v]) => `<div class="stat"><div class="label">${l}</div><div class="value">${v}</div></div>`).join("");
+  ].map(([l, v]) => `<div class="stat"><div class="label">${l}</div><div class="value">${fmtNum(v)}</div></div>`).join("")
+    // điện thoại: gộp thành 2 ô "Hôm nay" / "Đã lưu" cho đỡ cao
+    + [["Hôm nay", s.today_sightings, s.today_plates], ["Đã lưu", s.total_sightings, s.total_plates]].map(([l, a, b]) =>
+      `<div class="stat stat-sum"><div class="label">${l} · lượt / biển</div><div class="value">${fmtNum(a)} <small>/</small> ${fmtNum(b)}</div></div>`).join("");
 }
 
 function renderCards(data, offset, goto) {
@@ -1016,22 +1044,26 @@ async function viewEvents() {
   const kinds = [["", "Tất cả"], ["zone", "Vào vùng"], ["face", "Khuôn mặt"]];
   const sorts = [["", "Mới nhất"], ["old", "Cũ nhất"], ["sim", "Giống nhất"]];
   $view.innerHTML = `
-    <h1>Cảnh báo</h1>
-    <div class="stats compact" id="stats"></div>
-    <form class="toolbar" id="filters">
+    <h1 class="det-title">Cảnh báo</h1>
+    <div class="stats compact ev-stats" id="stats"></div>
+    <form class="toolbar det-filters" id="filters">
       <input type="search" name="q" class="search-q" value="${esc(p.q || "")}" placeholder="Tìm: áo đỏ, nữ, ô tô trắng, chó…" enterkeyhint="search">
-      <select name="kind">${kinds.map(([k, l]) => `<option value="${k}" ${p.kind === k ? "selected" : ""}>${l}</option>`).join("")}</select>
-      <select name="camera"><option value="">Tất cả camera</option>${camOpts}</select>
-      <input type="date" name="date_from" value="${esc(p.date_from || "")}" title="Từ ngày">
-      <input type="date" name="date_to" value="${esc(p.date_to || "")}" title="Đến ngày">
-      <select name="sort" title="Sắp xếp">${sorts.map(([k, l]) => `<option value="${k}" ${(p.sort || "") === k ? "selected" : ""}>${l}</option>`).join("")}</select>
-      <button class="primary" type="submit">Lọc</button>
-      <span class="grow"></span>
-      <label class="check"><input type="checkbox" id="auto" checked> Tự làm mới</label>
+      <button type="button" class="filters-toggle" aria-expanded="false" aria-controls="filters-more">Bộ lọc</button>
+      <div class="filters-more" id="filters-more">
+        <select name="kind" aria-label="Loại cảnh báo">${kinds.map(([k, l]) => `<option value="${k}" ${p.kind === k ? "selected" : ""}>${l}</option>`).join("")}</select>
+        <select name="camera" aria-label="Camera"><option value="">Tất cả camera</option>${camOpts}</select>
+        ${filterDates(p)}
+        <select name="sort" title="Sắp xếp">${sorts.map(([k, l]) => `<option value="${k}" ${(p.sort || "") === k ? "selected" : ""}>${l}</option>`).join("")}</select>
+        <button class="primary" type="submit">Lọc</button>
+        <button type="button" id="clear">Xoá lọc</button>
+        <span class="grow"></span>
+        <label class="check"><input type="checkbox" id="auto" checked> Tự làm mới</label>
+      </div>
     </form>
     <p class="hint" id="search-note" hidden></p>
     <div id="list"></div>`;
   const form = document.getElementById("filters");
+  const markFilters = collapsibleFilters(form, ["kind", "camera", "date_from", "date_to", "sort"]);
   const note = document.getElementById("search-note");
   let offset = Number(p.offset || 0);
   // tìm theo mô tả: báo cách xếp và số ảnh còn đang được chuẩn bị (cảnh báo mới / dữ liệu cũ đang tính bù)
@@ -1045,6 +1077,7 @@ async function viewEvents() {
       + (st.pending > 50 ? ` Còn ${st.pending.toLocaleString("vi-VN")} ảnh đang được chuẩn bị để tìm.` : "");
   };
   const load = async () => {
+    markFilters();
     const f = Object.fromEntries(new FormData(form));
     setParams("#/events", { ...f, offset: offset || "" });
     const bySim = f.q.trim() && f.sort === "sim", old = f.sort === "old";
@@ -1053,7 +1086,7 @@ async function viewEvents() {
       ["Vùng hôm nay", stats.today_zone_events],
       ["Mặt hôm nay", stats.today_face_events],
       ["Kết quả lọc", data.total],
-    ].map(([l, v]) => `<div class="stat"><div class="label">${l}</div><div class="value">${v}</div></div>`).join("");
+    ].map(([l, v]) => `<div class="stat"><div class="label">${l}</div><div class="value">${fmtNum(v)}</div></div>`).join("");
     const list = document.getElementById("list");
     if (!data.items.length) {
       list.innerHTML = `<div class="empty">${f.q.trim() ? "Không tìm thấy cảnh báo nào khớp mô tả." : "Chưa có cảnh báo nào. Vẽ vùng cảnh báo hoặc bật “Khuôn mặt” ở trang Camera."}</div>`;
@@ -1075,6 +1108,10 @@ async function viewEvents() {
     if (auto.checked && !$modal.open && offset === 0 && !form.q.value.trim() && !form.sort.value) load();
   }, 10000);
   form.sort.onchange = () => form.requestSubmit();
+  document.getElementById("clear").onclick = () => {
+    for (const k of ["q", "kind", "camera", "date_from", "date_to", "sort"]) form[k].value = "";
+    form.requestSubmit();
+  };
   showSearchNote();
   await load();
 }
@@ -1724,8 +1761,9 @@ async function viewPlayback() {
   let live = null, liveTimer = null;   // đang xem trực tiếp: { player }
 
   $view.innerHTML = `
-    <h1>${prevPage ? `<button type="button" class="back-btn" id="pb-return" aria-label="Quay lại trang trước">‹</button>` : ""}Xem lại</h1>
+    <h1 class="pb-title">Xem lại</h1>
     <div class="toolbar pb-bar">
+      ${prevPage ? `<button type="button" class="pb-return" id="pb-return" aria-label="Quay lại trang trước">‹</button>` : ""}
       <select id="pb-cam" aria-label="Camera">${cameras.map((c) => `<option value="${esc(c.id)}" ${c.id === cam ? "selected" : ""}>${esc(c.name)}${c.record_enabled ? "" : " (chỉ trực tiếp)"}</option>`).join("")}</select>
       <button type="button" id="pb-live" class="pb-live-btn" title="Xem trực tiếp luồng camera">Trực tiếp</button>
       <span class="pb-day">
@@ -1750,6 +1788,7 @@ async function viewPlayback() {
         <button type="button" id="pb-speed" title="Tốc độ phát">1×</button>
         <span class="grow"></span>
         <button type="button" id="pb-talk" class="pb-talk" title="Nói qua loa camera" hidden>🎙</button>
+        <button type="button" id="pb-snap" title="Chụp ảnh khung hình">📷</button>
         <button type="button" id="pb-mute" title="Bật / tắt tiếng">🔇</button>
         <a id="pb-dl" download title="Tải đoạn 1 phút đang xem"><button type="button">⤓</button></a>
         <button type="button" id="pb-full" title="Toàn màn hình">⛶</button>
@@ -1757,7 +1796,6 @@ async function viewPlayback() {
       <div class="pb-timeline" id="pb-tl"><canvas></canvas><div class="pb-needle"></div>
         <button type="button" class="pb-zoom" id="pb-zoom" title="Độ dài thanh thời gian">2 giờ</button></div>
       <p class="hint pb-norec">Camera này không bật ghi hình nên chỉ xem trực tiếp. Muốn xem lại thì vào trang <a href="#/cameras">Camera</a>, tick “Ghi hình” rồi bấm Lưu.</p>
-      <p class="hint pb-hint">Kéo thanh thời gian sang trái / phải để tua, chạm vào một chỗ để nhảy tới đó. Vạch xanh là khoảng có video, vạch tím là video đã chuyển lên S3, vạch cam / đỏ là phút có nhiều thay đổi.</p>
       <section class="pb-list">
         <div class="pb-list-head">
           <button type="button" id="pb-list-back" class="ghost" hidden>‹ Các giờ</button>
@@ -2185,6 +2223,7 @@ async function viewPlayback() {
       else if (err.name !== "AbortError") toast(`Không tải được video: ${err.message}`);
     }
   };
+  $("pb-snap").onclick = () => saveSnapshot(shown(), cam, live ? Date.now() / 1000 : pos ?? Date.now() / 1000);
   if (prevPage) $("pb-return").onclick = () => history.back();
   $("pb-back").onclick = () => seek((pos ?? day0()) - 10);
   $("pb-fwd").onclick = () => seek((pos ?? day0()) + 10);
@@ -2555,6 +2594,57 @@ function playHls(v, cam, say, getMsg, onLost, onPlaying, play) {
 // quality "sd": luồng phụ nhẹ (camera Xiaomi). Trang Xem không dùng: phải mở kết nối riêng tới camera nên lâu có hình
 // hơn luồng chính (3,5–5 s so với 1–2 s, luồng chính đã mở sẵn cho ghi hình / nhận diện) mà không đỡ trễ.
 // Mất kết nối (camera Wi-Fi yếu cắt luồng vài phút một lần) thì tự kết nối lại, chờ lâu dần tới 30 s.
+// Chụp khung hình đang phát (kèm tên camera + giờ ở góc dưới) rồi lưu về máy. Điện thoại: mở bảng chia sẻ
+// (Lưu hình ảnh vào Ảnh / Lưu vào Tệp), phải gọi ngay trong lúc bấm nên ảnh được tạo đồng bộ, không await.
+// Máy tính / máy không chia sẻ được file: tải file .jpg.
+function saveSnapshot(v, cam, t = Date.now() / 1000) {
+  if (!v || !v.videoWidth || v.readyState < 2) return toast("Chưa có hình để chụp.");
+  const w = v.videoWidth, h = v.videoHeight;
+  const c = document.createElement("canvas");
+  c.width = w; c.height = h;
+  const g = c.getContext("2d");
+  g.drawImage(v, 0, 0, w, h);
+  const name = cameras.find((x) => x.id === cam)?.name || cam;
+  const label = `${name} · ${fmtTimeSec(t)} ${fmtDate(t)}`;
+  const fs = Math.max(14, Math.round(h / 32)), padX = Math.round(fs * .6);
+  g.font = `600 ${fs}px system-ui, -apple-system, sans-serif`;
+  const tw = g.measureText(label).width;
+  g.fillStyle = "rgba(0,0,0,.55)";
+  g.fillRect(0, h - fs * 1.8, tw + padX * 2, fs * 1.8);
+  g.fillStyle = "#fff";
+  g.textBaseline = "middle";
+  g.fillText(label, padX, h - fs * .9);
+  const d = new Date(t * 1000);
+  const fname = `${cam}_${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}_${pad(d.getHours())}-${pad(d.getMinutes())}-${pad(d.getSeconds())}.jpg`;
+  let blob;
+  try {
+    const bin = atob(c.toDataURL("image/jpeg", .92).split(",")[1]);
+    const buf = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+    blob = new Blob([buf], { type: "image/jpeg" });
+  } catch (err) { return toast(`Không chụp được: ${err.message}`); }
+  const flash = v.parentElement;
+  flash?.classList.remove("snap-flash"); void flash?.offsetWidth; flash?.classList.add("snap-flash");
+  const file = new File([blob], fname, { type: "image/jpeg" });
+  if (navigator.canShare && matchMedia("(pointer: coarse)").matches && navigator.canShare({ files: [file] })) {
+    navigator.share({ files: [file] }).catch((err) => {
+      if (err.name !== "AbortError") download();
+    });
+    return;
+  }
+  download();
+  function download() {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = fname;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    toast("Đã lưu ảnh chụp.");
+  }
+}
+
 function playLive(v, cam, opts = {}) {
   const onMsg = opts.onMsg || (() => {});
   let cur = null, timer = null, stopped = false, tries = 0;
@@ -2720,6 +2810,7 @@ async function viewLive() {
           <a class="live-open" href="#/playback?camera=${encodeURIComponent(c.id)}&live=1"${TV ? ` tabindex="-1"` : ""}>Mở ›</a>
         </header>
         <button type="button" class="live-stop" aria-label="Dừng"${TV ? ` tabindex="-1"` : ""}>■</button>
+        <button type="button" class="live-snap" aria-label="Chụp ảnh ${esc(c.name)}" title="Chụp ảnh"${TV ? ` tabindex="-1"` : ""}>📷</button>
         <span class="live-sound" hidden>🔊</span>
       </article>`).join("")}</div>`;
 
@@ -2892,6 +2983,7 @@ async function viewLive() {
   tiles.forEach((tile) => {
     tile.querySelector(".live-play").onclick = () => start(tile);
     tile.querySelector(".live-stop").onclick = (e) => { e.stopPropagation(); stop(tile); };
+    tile.querySelector(".live-snap").onclick = (e) => { e.stopPropagation(); saveSnapshot(tile.querySelector("video"), tile.dataset.cam); };
     tile.onclick = (e) => {
       if (e.target.closest("a, button")) return;
       if (APP && zoomed === tile) return appCall("pip", tile.dataset.cam);  // app TV: OK lần nữa = thu vào góc
