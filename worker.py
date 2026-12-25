@@ -16,7 +16,7 @@ import time
 import urllib.request
 from collections import Counter, defaultdict, deque
 from datetime import datetime
-from urllib.parse import urlencode, urlsplit
+from urllib.parse import parse_qs, urlencode, urlsplit
 
 import cv2
 
@@ -550,11 +550,117 @@ def reset_stream(cam: str) -> bool:
         return False
 
 
+def receiving(cams, wait: float = 3.0) -> bool:
+    """Có camera nào trong nhóm đang nhận được hình qua go2rtc không (số byte tăng sau `wait` giây)?"""
+    def read():
+        with urllib.request.urlopen(f"{GO2RTC_API}/api/streams", timeout=5) as r:
+            streams = json.load(r)
+        return {cam: sum(p.get("bytes_recv") or 0 for p in (streams.get(cam) or {}).get("producers") or [])
+                for cam in cams}
+    if not cams:
+        return False
+    try:
+        before = read()
+        time.sleep(wait)
+        after = read()
+    except (OSError, ValueError):
+        return False  # go2rtc không trả lời
+    return any(after[cam] > before[cam] for cam in cams)
+
+
+class XiaomiIpFollower:
+    """Router cấp IP mới cho camera Xiaomi (vd. camera chuyển chỗ / khởi động lại): go2rtc vẫn gọi IP cũ nên mất hình,
+    còn app Mi Home vẫn xem được. Camera Xiaomi nào trong cấu hình go2rtc không ping được thì hỏi danh sách thiết bị
+    của tài khoản Xiaomi (go2rtc /api/xiaomi, có IP trong mạng nhà) theo did; IP mới ping được thì sửa cấu hình go2rtc
+    và tạo lại các luồng của camera đó (luồng chính + luồng thẻ nhớ). Chỉ worker chính chạy, ở thread riêng."""
+    EVERY = 120          # giây giữa 2 lần kiểm tra
+    LOOKUP_GAP = 600     # camera đã hỏi mà không có IP mới (tắt nguồn thật): 10 phút sau mới hỏi lại
+
+    def __init__(self):
+        self.next_check = 0.0
+        self.next_lookup = {}  # did -> lúc được hỏi lại
+        self.thread = None
+
+    def tick(self, now):
+        if now < self.next_check or (self.thread and self.thread.is_alive()):
+            return
+        self.next_check = now + self.EVERY
+        self.thread = threading.Thread(target=self.run, name="xiaomi-ip", daemon=True)
+        self.thread.start()
+
+    def run(self):
+        try:
+            self.check(time.time())
+        except Exception as e:  # lần sau thử lại, không được làm dừng worker
+            print(f"[xiaomi-ip] lỗi: {e}", flush=True)
+
+    def check(self, now):
+        sources = go2rtc_sources()
+        if not sources:
+            return
+        cams = defaultdict(list)  # (did, ip, tài khoản, vùng) -> [tên luồng]
+        for name, src in sources.items():
+            for s in src:
+                if s.startswith("xiaomi:"):
+                    u = urlsplit(s)
+                    did = (parse_qs(u.query).get("did") or [None])[0]
+                    if did and u.hostname:
+                        cams[(did, u.hostname, u.username, u.password)].append(name)
+        lookups = {}
+        for (did, ip, user, region), names in cams.items():
+            if now < self.next_lookup.get(did, 0) or pingable(ip):
+                continue
+            self.next_lookup[did] = now + self.LOOKUP_GAP
+            if (user, region) not in lookups:
+                lookups[(user, region)] = xiaomi_device_ips(user, region)
+            new = lookups[(user, region)].get(did)
+            if not new or new == ip or not pingable(new):
+                continue
+            if replace_in_go2rtc_config(f"@{ip}?did={did}", f"@{new}?did={did}"):
+                done = [n for n in names if reset_stream(n)]
+                print(f"[xiaomi-ip] {', '.join(names)}: camera đổi IP {ip} → {new}, đã sửa cấu hình go2rtc"
+                      f" và tạo lại luồng {', '.join(done) or '(chưa được)'}", flush=True)
+                self.next_lookup.pop(did, None)
+
+
+def xiaomi_device_ips(user, region) -> dict:
+    """{did: IP trong mạng nhà} của các camera thuộc tài khoản Xiaomi, theo go2rtc (hỏi cloud Xiaomi)."""
+    query = urlencode({"id": user or "", "region": region or ""})
+    try:
+        with urllib.request.urlopen(f"{GO2RTC_API}/api/xiaomi?{query}", timeout=30) as r:
+            data = json.loads(r.read() or b"{}")
+    except (OSError, ValueError):
+        return {}
+    out = {}
+    for item in data.get("sources") or []:
+        u = urlsplit(str(item.get("url") or ""))
+        did = (parse_qs(u.query).get("did") or [None])[0]
+        if did and u.hostname:
+            out[did] = u.hostname
+    return out
+
+
+def replace_in_go2rtc_config(old: str, new: str) -> bool:
+    """Thay chuỗi trong file cấu hình go2rtc (đọc / ghi qua API của go2rtc, giữ nguyên chú thích, thứ tự)."""
+    try:
+        with urllib.request.urlopen(f"{GO2RTC_API}/api/config", timeout=5) as r:
+            text = r.read().decode()
+        if old not in text:
+            return False
+        req = urllib.request.Request(f"{GO2RTC_API}/api/config", data=text.replace(old, new).encode(), method="POST")
+        with urllib.request.urlopen(req, timeout=5):
+            return True
+    except OSError as e:
+        print(f"[xiaomi-ip] không sửa được cấu hình go2rtc: {e}", flush=True)
+        return False
+
+
 class Go2rtcWatchdog:
     """go2rtc đôi khi treo kết nối P2P tới một camera Xiaomi (camera vẫn ping được nhưng không ra hình)
     và không tự nối lại. Camera P2P nào mất hình quá STALL giây mà vẫn ping được thì trước hết chỉ tạo lại luồng
-    của nó; tạo lại rồi mà vẫn mất hình thêm STALL giây nữa mới khởi động lại go2rtc, vì việc đó làm mọi camera
-    khác mất hình vài chục giây. Camera tắt nguồn / mất mạng thì bỏ qua.
+    của nó, vẫn mất hình thì cứ STALL giây lại tạo lại một lần. Chỉ khởi động lại go2rtc khi không còn camera P2P nào
+    khác nhận được hình, vì việc đó ngắt mọi camera (có camera RTSP bị kẹt luôn sau lần ngắt
+    đó) mà không cứu được camera treo do Wi-Fi yếu. Camera tắt nguồn / mất mạng thì bỏ qua.
     Lần khởi động lại liên tiếp giãn dần (10 → 20 → … tối đa 120 phút)."""
     STALL = 180
 
@@ -579,7 +685,7 @@ class Go2rtcWatchdog:
             self.offline = set()
             return []
         restart_wait = now - self.last_restart < self.backoff
-        if now < self.next_ping or (restart_wait and all(cam in self.reset_at for cam in stalled)):
+        if now < self.next_ping:
             return []
         alive = [cam for cam in stalled if pingable(ips.get(cam))]
         offline = set(stalled) - set(alive)
@@ -596,7 +702,15 @@ class Go2rtcWatchdog:
                   " (camera khác không bị ảnh hưởng)", flush=True)
             self.reset_at.update(dict.fromkeys(done, now))
             return done
+        if receiving([cam for cam in ips if cam not in stalled]):
+            done = [cam for cam in alive if reset_stream(cam)]
+            if done:
+                print(f"[watchdog] {', '.join(done)} vẫn mất hình, tạo lại luồng lần nữa"
+                      " (camera khác vẫn có hình, không khởi động lại go2rtc)", flush=True)
+                self.reset_at.update(dict.fromkeys(done, now))
+            return done
         if restart_wait:
+            self.next_ping = now + 60
             return []
         # nhiều worker song song: worker khác vừa khởi động lại go2rtc thì chờ, không khởi động lại dồn dập
         try:
@@ -643,6 +757,7 @@ def main():
     next_camera_sync = next_status = next_cleanup = 0.0
     cleaner = None
     watchdog = Go2rtcWatchdog()
+    ip_follower = XiaomiIpFollower()
     p2p_cams = {}
     def on_read(cam, p, plate, score, bbox, raw, src, frame, now, on_vehicle, kind):
         """Một lần thấy biển (khung đầy đủ hay khung bám biển) thuộc lần đi qua p."""
@@ -906,6 +1021,8 @@ def main():
                     grabbers[cam].start()
                 next_status = now + 10
 
+            if WORKER_PRIMARY:
+                ip_follower.tick(now)
             if WORKER_PRIMARY and now >= next_cleanup and not (cleaner and cleaner.is_alive()):
                 cleaner = cleanup_in_background()
                 next_cleanup = now + 3600

@@ -1,0 +1,8 @@
+{
+  "name": "camera-ai-legacy-build",
+  "private": true,
+  "description": "Bản JS/CSS cho trình duyệt cũ (tivi Samsung Tizen 2019 = Chromium 63)",
+  "type": "module",
+  "scripts": { "build": "node build.mjs" },
+  "devDependencies": { "esbuild": "^0.25.0", "lightningcss": "^1.29.0" }
+}

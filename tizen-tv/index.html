@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <title>Camera AI</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main id="splash">
+    <img src="icon.png" alt="" class="logo">
+    <h1>Camera AI</h1>
+    <p id="status">Đang kết nối…</p>
+    <p id="server" class="muted"></p>
+    <div id="actions" hidden>
+      <button id="retry" type="button">Thử lại</button>
+      <button id="edit" type="button">Đổi địa chỉ server</button>
+    </div>
+    <form id="form" hidden>
+      <label for="url">Địa chỉ server</label>
+      <input id="url" type="url" spellcheck="false" autocomplete="off">
+      <div class="row">
+        <button type="submit">Lưu</button>
+        <button id="cancel" type="button">Huỷ</button>
+      </div>
+    </form>
+    <p class="muted hint">Nút ĐỎ (A): đổi địa chỉ server</p>
+  </main>
+  <script src="$WEBAPIS/webapis/webapis.js" onerror="void 0"></script>
+  <script src="server.js" onerror="void 0"></script>
+  <script src="main.js"></script>
+</body>
+</html>

@@ -251,7 +251,9 @@ class Recorder:
         """probe(); camera Wi-Fi yếu có lúc 8 s đọc thử tiếng về không đều nên tỉ lệ tiếng / hình sai (x1.3-1.5
         thay vì ~2) và bị bỏ tiếng: đọc lại tối đa 2 lần, vẫn sai thì dùng tỉ lệ tốt lần trước."""
         info = probe(url)
-        bad = lambda i: self.audio and i.get("video") and i.get("audio") and not audio_args(i)
+        # không đo được tỉ lệ (None) mà đã biết tỉ lệ tốt thì cũng coi là sai: đừng ghi tiếng theo tần số khai sai
+        bad = lambda i: (self.audio and i.get("video") and i.get("audio")
+                         and (not audio_args(i) or (i.get("audio_ratio") is None and self.good_ratio)))
         for _ in range(2):
             if not bad(info):
                 break
@@ -264,8 +266,8 @@ class Recorder:
             print(f"{datetime.now():%H:%M:%S}  {self.cam:<8}  tiếng vẫn x{info.get('audio_ratio') or 0:.2f}, "
                   f"dùng tỉ lệ lần trước x{self.good_ratio:.2f}", flush=True)
             info = {**info, "audio_ratio": self.good_ratio}
-        if info.get("audio") and audio_args(info):
-            self.good_ratio = info.get("audio_ratio")
+        if info.get("audio") and info.get("audio_ratio") and audio_args(info):
+            self.good_ratio = info["audio_ratio"]
         return info
 
     def fast(self) -> bool:

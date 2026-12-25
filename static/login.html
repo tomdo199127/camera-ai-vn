@@ -55,7 +55,7 @@
         });
         if (!r.ok) {
           let msg = "Không đăng nhập được";
-          try { msg = (await r.json()).detail || msg; } catch {}
+          try { msg = (await r.json()).detail || msg; } catch (_) {}
           throw new Error(msg);
         }
         location.replace("/" + (location.hash || sessionStorage.getItem("afterLogin") || ""));
@@ -66,6 +66,28 @@
         btn.disabled = false; btn.textContent = "Đăng nhập";
       }
     };
+    // tivi Samsung: mũi tên chuyển ô, Xong trên bàn phím sang ô kế, Back thoát app (trang từ xa không có API tizen:
+    // lùi về màn hình chờ của app, màn hình đó tự thoát)
+    if (/Tizen/.test(navigator.userAgent)) {
+      const items = [form.username, form.password, eye, form.querySelector(".primary")];
+      const move = (d) => {
+        const i = items.indexOf(document.activeElement);
+        items[i < 0 ? 0 : Math.max(0, Math.min(items.length - 1, i + d))].focus();
+      };
+      document.addEventListener("keydown", (e) => {
+        const k = e.keyCode, a = document.activeElement;
+        if (k === 38 || k === 40) { e.preventDefault(); move(k === 38 ? -1 : 1); }
+        else if ((k === 37 || k === 39) && a.tagName !== "INPUT") { e.preventDefault(); move(k === 37 ? -1 : 1); }
+        else if (k === 65376) { if (a === form.username) form.password.focus(); else if (a === form.password) items[3].focus(); }
+        else if (k === 10009 && !/SamsungBrowser/.test(navigator.userAgent)) {
+          e.preventDefault();
+          let n = history.length - 1;
+          const step = () => { if (n > 0) { history.go(-n--); setTimeout(step, 250); } };
+          step();
+        }
+      });
+      form.username.focus();
+    }
     if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
   </script>
 </body>

@@ -764,6 +764,8 @@ html.pb-lock, html.pb-lock body { overflow: hidden; }
   box-shadow: var(--shadow);
 }
 .live-tile video { width: 100%; height: 100%; object-fit: contain; display: block; }
+.live-still { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: contain; background: #000; }
+.live-tile.video-on .live-still { display: none; }
 .live-tile:not(.playing) video { filter: blur(6px) brightness(.75); transform: scale(1.04); }
 .live-tile { cursor: default; }
 .live-tile.playing { cursor: pointer; }

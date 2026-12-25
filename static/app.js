@@ -43,6 +43,10 @@ const TV = APP || (() => {
 })();
 document.documentElement.classList.toggle("tv", TV);
 
+// Tivi Samsung (Tizen) chỉ giải mã được 1 video một lúc, nhiều video thì giành nhau và cứ vài giây lại đứng:
+// trang Xem chỉ phát ô đang chọn, các ô khác hiện ảnh tự làm mới.
+const ONE_VIDEO = /Tizen/i.test(navigator.userAgent);
+
 // Phím mũi tên chuyển ô được chọn theo vị trí trên màn hình (ô gần nhất theo hướng bấm); OK / Enter = bấm.
 const FOCUSABLE = "a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea, [tabindex]:not([tabindex='-1'])";
 let spatialEdge = null;  // trang đang mở xử lý khi bấm mũi tên mà không còn ô nào theo hướng đó (vd sang trang camera kế)
@@ -85,6 +89,30 @@ function spatialMove(dir) {
   } else spatialEdge?.(dir);
 }
 if (TV) {
+  // nút Back của điều khiển tivi Samsung (Tizen, mã 10009): đóng hộp thoại / thu nhỏ camera như phím Esc,
+  // rồi lùi trang; ở trang Xem thì thoát app Tizen. Trang mở từ server không có API tizen, nên lùi về màn hình chờ
+  // của app (mục đầu lịch sử) và màn hình đó tự thoát. Trình duyệt của tivi có "SamsungBrowser" thì không đụng tới.
+  const exitTizen = () => {
+    if (!/Tizen/.test(navigator.userAgent) || /SamsungBrowser/.test(navigator.userAgent)) return;
+    let n = history.length - 1;  // lùi quá đầu lịch sử thì trình duyệt bỏ qua, nên thử từ xa nhất
+    const step = () => { if (n > 0) { history.go(-n--); setTimeout(step, 250); } };
+    step();
+  };
+  window.addEventListener("keydown", (e) => {
+    if (e.keyCode !== 10009 && e.key !== "XF86Back") return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    const dlg = [...document.querySelectorAll("dialog[open]")].pop();
+    if (dlg) {
+      if (dlg.dispatchEvent(new Event("cancel", { cancelable: true }))) dlg.close();
+      return;
+    }
+    const esc = new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true, cancelable: true });
+    if (!(document.activeElement || document.body).dispatchEvent(esc)) return;  // trang tự xử lý (thu nhỏ camera…)
+    if (document.fullscreenElement) return void document.exitFullscreen().catch(() => {});
+    if (!/^#\/(live)?(\?|$)/.test(location.hash || "#/")) return history.back();
+    exitTizen();
+  }, true);
   // thẻ ảnh (Biển số, Cảnh báo): OK trên remote = bấm vào thẻ
   window.addEventListener("keydown", (e) => {
     if ((e.key === "Enter" || e.key === " ") && e.target.matches?.(".card[tabindex]")) { e.preventDefault(); e.target.click(); }
@@ -2803,6 +2831,7 @@ async function viewLive() {
     <div class="live-grid">${cameras.map((c) => `
       <article class="live-tile" data-cam="${esc(c.id)}"${TV ? ` tabindex="0" aria-label="${esc(c.name)}"` : ""}>
         <video playsinline muted></video>
+        ${ONE_VIDEO ? `<img class="live-still" alt="" hidden>` : ""}
         <div class="live-msg"></div>
         <button type="button" class="live-play" aria-label="Xem trực tiếp ${esc(c.name)}"${TV ? ` tabindex="-1"` : ""}>▶</button>
         <header>
@@ -2838,6 +2867,10 @@ async function viewLive() {
     t.querySelector("video").muted = !has;
   });
   const start = (tile) => {
+    if (ONE_VIDEO) {
+      [...players.keys()].forEach((t) => { if (t !== tile) { players.get(t).stop(); players.delete(t); t.classList.remove("video-on"); t.querySelector(".live-msg").textContent = ""; } });
+      tile.classList.remove("video-on");  // ảnh che tới khi video có hình
+    }
     players.get(tile)?.stop();
     const v = tile.querySelector("video"), box = tile.querySelector(".live-msg");
     v.muted = !tile.classList.contains("sound");
@@ -2898,7 +2931,10 @@ async function viewLive() {
     const was = anyPlaying();
     const shown = onPage();
     tiles.forEach((t) => { if (!shown.includes(t) && players.has(t)) stop(t); });
-    if (was) shown.forEach((t) => { if (!players.has(t)) start(t); });
+    if (was && ONE_VIDEO) {
+      if (!shown.some((t) => players.has(t))) start(shown.includes(document.activeElement) ? document.activeElement : shown[0]);
+      shown.forEach((t) => t.classList.add("playing"));
+    } else if (was) shown.forEach((t) => { if (!players.has(t)) start(t); });
     $view.querySelectorAll("[data-layout]").forEach((b) => b.classList.toggle("on", Number(b.dataset.layout) === layout));
     pagesBox.hidden = pages() < 2;
     pagesBox.querySelector("span").textContent = `${page + 1}/${pages()}`;
@@ -3004,6 +3040,35 @@ async function viewLive() {
       }
     };
   });
+  // tivi 1 video: chọn sang ô nào thì ô đó phát; các ô còn lại lấy ảnh mới liên tục (server có ảnh mới mỗi 2–4 giây)
+  let pick = 0, stillTimer = 0;
+  if (ONE_VIDEO) {
+    allBtn.hidden = true;
+    tiles.forEach((tile) => {
+      const v = tile.querySelector("video"), im = tile.querySelector(".live-still");
+      v.addEventListener("timeupdate", () => {
+        if (v.currentTime > 0 && !v.paused && players.has(tile)) tile.classList.add("video-on");
+      });
+      im.onload = () => { im.hidden = false; im.busy = 0; };
+      im.onerror = () => { im.busy = 0; };
+    });
+    grid.addEventListener("focusin", (e) => {
+      const tile = e.target.closest(".live-tile");
+      clearTimeout(pick);
+      if (tile && !zoomed && !players.has(tile)) pick = setTimeout(() => { if (!zoomed && !document.hidden) start(tile); }, 600);
+    });
+    const loadStills = () => {
+      if (document.hidden || zoomed) return;
+      onPage().forEach((tile) => {
+        const im = tile.querySelector(".live-still"), now = Date.now();
+        if (tile.classList.contains("video-on") || (im.busy && now - im.busy < 15000)) return;
+        im.busy = now;
+        im.src = `/api/live/${encodeURIComponent(tile.dataset.cam)}/still?t=${now}`;
+      });
+    };
+    stillTimer = setInterval(loadStills, 1500);
+    loadStills();
+  }
   // TV: viền cam của camera đang chọn chỉ hiện khi vừa bấm mũi tên, 4 s không bấm thì ẩn (xem toàn màn hình không bị vướng)
   let idleTimer = 0;
   if (TV) grid.classList.add("idle");
@@ -3060,6 +3125,8 @@ async function viewLive() {
   leavePage = () => {
     spatialEdge = null;
     clearTimeout(idleTimer);
+    clearTimeout(pick);
+    clearInterval(stillTimer);
     ro?.disconnect();
     document.removeEventListener("visibilitychange", onVis);
     document.removeEventListener("fullscreenchange", onFull);

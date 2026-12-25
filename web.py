@@ -96,8 +96,8 @@ SESSION_COOKIE = "lpr_session"
 SESSION_DAYS = int(os.environ.get("WEB_SESSION_DAYS", "3650"))
 COOKIE_DAYS = 400  # trình duyệt không giữ cookie lâu hơn mức này nên phát lại mỗi lần gia hạn
 # trang/tệp mở được khi chưa đăng nhập (không chứa dữ liệu camera)
-PUBLIC_PATHS = {"/login", "/api/login", "/manifest.webmanifest", "/sw.js", "/favicon.ico"}
-PUBLIC_PREFIXES = ["/static/login.", "/static/icons/", "/hls/"]  # /hls/ tự kiểm tra bằng mã trong đường dẫn
+PUBLIC_PATHS = {"/login", "/api/login", "/api/device-login", "/manifest.webmanifest", "/sw.js", "/favicon.ico"}
+PUBLIC_PREFIXES = ["/static/login.", "/static/legacy/login.", "/static/icons/", "/hls/"]  # /hls/ tự kiểm tra bằng mã trong đường dẫn
 LOGIN_FAILS: dict[str, list[float]] = {}  # ip -> thời điểm các lần sai gần đây
 MAX_FAILS, FAIL_WINDOW = 5, 600
 
@@ -384,6 +384,46 @@ def login(body: LoginIn, request: Request):
                   (token_hash(token), r["username"], now, now + SESSION_DAYS * 86400, now, ip,
                    client_location(request, ip), request.headers.get("user-agent", "")[:200]))
     resp = JSONResponse({"ok": True})
+    set_session_cookie(resp, request, token)
+    return resp
+
+
+# app tivi vào thẳng không cần đăng nhập: {"<sha256 của mã trong app>": {"username": ..., "name": ...}}, mỗi tivi một
+# mã. File chỉ có bản băm; xoá dòng của tivi nào (và phiên của nó) là tivi đó phải đăng nhập lại.
+DEVICE_KEYS_FILE = BASE_DIR / "device_keys.json"
+
+
+@app.post("/api/device-login")
+async def device_login(request: Request):
+    """App tivi gửi mã bằng form (mã nằm trong thân, không nằm trên URL nên không lọt vào log)."""
+    ip, now = client_ip(request), time.time()
+    fails = [t for t in LOGIN_FAILS.get(ip, []) if now - t < FAIL_WINDOW]
+    size = request.headers.get("content-length", "")
+    dev = None
+    if len(fails) < MAX_FAILS and size.isdigit() and int(size) <= 1000:
+        key = urllib.parse.parse_qs((await request.body()).decode("latin-1")).get("key", [""])[0]
+        try:
+            dev = json.loads(DEVICE_KEYS_FILE.read_text(encoding="utf-8")).get(token_hash(key)) if key else None
+        except (OSError, ValueError):
+            pass
+    if dev:
+        with auth_db() as c:
+            if not c.execute("SELECT 1 FROM users WHERE username = ? AND disabled = 0", (dev["username"],)).fetchone():
+                dev = None
+    if not dev:
+        LOGIN_FAILS[ip] = fails + [now] if len(fails) < MAX_FAILS else fails
+        return RedirectResponse("/login", status_code=303)
+    token, agent = secrets.token_urlsafe(32), f"App {dev['name']}"
+    with auth_db() as c:
+        c.execute("DELETE FROM sessions WHERE username = ? AND agent = ?", (dev["username"], agent))  # lần mở app trước
+        c.execute("INSERT INTO sessions(token_hash, username, created_at, expires_at, last_seen, ip, location, agent)"
+                  " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                  (token_hash(token), dev["username"], now, now + SESSION_DAYS * 86400, now, ip,
+                   client_location(request, ip), agent))
+    # chuyển bằng script chứ không 303: form gửi từ app là "khác trang", cookie SameSite=Lax có thể không được gửi kèm
+    resp = Response('<!doctype html><meta charset="utf-8"><style>body{background:#0b0f17}</style>'
+                    '<script>location.replace("/?tv=1#/live")</script>',
+                    media_type="text/html; charset=utf-8", headers={"Cache-Control": "no-store"})
     set_session_cookie(resp, request, token)
     return resp
 
@@ -1803,6 +1843,151 @@ def mse_mime(init: bytes) -> str:
     return f'video/mp4; codecs="{",".join(codecs)}"'
 
 
+# Camera xem không kèm tiếng (LIVE_NO_AUDIO, Wi-Fi yếu): một ffmpeg chạy sẵn cho mọi người xem, giữ hình từ khung khoá
+# gần nhất. Người mới vào nhận ngay đoạn đó nên có hình liền, không phải chờ khung khoá kế tiếp (tới 3 s, Wi-Fi
+# đang nghẽn thì lâu hơn nhiều).
+HUB_FRESH = 15    # hình giữ sẵn cũ hơn mức này (giây) thì không gửi, tránh tưởng hình cũ là trực tiếp
+HUB_BACKLOG = 50  # người xem mạng chậm dồn quá số đoạn này (~10 s) thì bỏ, nhảy tới khung khoá kế
+hubs: dict[str, "LiveHub"] = {}
+
+
+def frag_is_key(moof: bytes) -> bool:
+    """Đoạn fMP4 (một track hình) có bắt đầu bằng khung khoá không: xem cờ của khung đầu trong trun / tfhd."""
+    flags = 0
+    if (k := moof.find(b"tfhd")) > 0:
+        f, o = int.from_bytes(moof[k + 5:k + 8], "big"), k + 12
+        o += 8 * bool(f & 0x1) + 4 * bool(f & 0x2) + 4 * bool(f & 0x8) + 4 * bool(f & 0x10)
+        if f & 0x20:
+            flags = int.from_bytes(moof[o:o + 4], "big")
+    if (k := moof.find(b"trun")) > 0:
+        f, o = int.from_bytes(moof[k + 5:k + 8], "big"), k + 12
+        o += 4 * bool(f & 0x1)
+        if f & 0x4:
+            flags = int.from_bytes(moof[o:o + 4], "big")
+        elif f & 0x400:
+            o += 4 * bool(f & 0x100) + 4 * bool(f & 0x200)
+            flags = int.from_bytes(moof[o:o + 4], "big")
+    return not flags & 0x10000  # sample_is_non_sync_sample
+
+
+class LiveHub:
+    def __init__(self, cam: str):
+        self.cam, self.init, self.parts, self.at = cam, b"", [], 0.0
+        self.viewers: dict[asyncio.Queue, bool] = {}  # hàng đợi của người xem -> đang chờ khung khoá
+
+    def join(self) -> asyncio.Queue:
+        q = asyncio.Queue()
+        fresh = bool(self.init and self.parts and time.time() - self.at < HUB_FRESH)
+        if self.init:
+            q.put_nowait(self.init)
+        if fresh:
+            q.put_nowait(b"".join(self.parts))
+        self.viewers[q] = not fresh
+        return q
+
+    def push(self, frag: bytes, key: bool):
+        if key or len(self.parts) > 150:  # mất khung khoá quá 30 s: bỏ, chờ khung khoá mới
+            self.parts = []
+        if key or self.parts:
+            self.parts.append(frag)
+        self.at = time.time()
+        for q, wait in self.viewers.items():
+            if q.qsize() > HUB_BACKLOG:
+                while not q.empty():
+                    q.get_nowait()
+                wait = True
+            if key or not wait:
+                q.put_nowait(frag)
+                wait = False
+            self.viewers[q] = wait
+
+    async def read(self, proc):
+        buf, head = b"", b""
+        while chunk := await asyncio.wait_for(proc.stdout.read(1 << 16), 30):
+            buf += chunk
+            while len(buf) >= 8 and len(buf) >= (size := int.from_bytes(buf[:4], "big")):
+                if size < 8:
+                    return
+                box, kind, buf = buf[:size], buf[4:8], buf[size:]
+                head += box
+                if kind == b"moov":
+                    self.init, head = head, b""
+                    for q in self.viewers:
+                        q.put_nowait(self.init)
+                elif kind == b"mdat":
+                    self.push(head, frag_is_key(head[:-size]))
+                    head = b""
+
+    async def run(self):
+        while True:
+            proc = None
+            try:
+                info = await run_in_threadpool(live_info, self.cam)
+                if info.get("video"):
+                    proc = await asyncio.create_subprocess_exec(
+                        *live_cmd(self.cam, info, []), stdin=asyncio.subprocess.DEVNULL,
+                        stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL)
+                    await self.read(proc)
+            except (asyncio.TimeoutError, OSError):
+                pass
+            except Exception as e:
+                print(f"xem trực tiếp {self.cam}: {e!r}", flush=True)
+            finally:
+                if proc and proc.returncode is None:
+                    proc.kill()
+                    await proc.wait()
+            self.init, self.parts = b"", []
+            for q in self.viewers:  # luồng mới có giờ mới: người đang xem nối lại từ đầu
+                q.put_nowait(None)
+            self.viewers.clear()
+            await asyncio.sleep(2)
+
+
+def live_cmd(stream: str, info: dict, audio: list[str]) -> list[str]:
+    """ffmpeg chép nguyên hình ra fMP4, phân mảnh mỗi 0,2 s (không chờ khung khoá) để độ trễ thấp."""
+    cmd = ["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-rtsp_transport", "tcp",
+           "-stimeout", "10000000", "-i", f"rtsp://{RTSP_HOST}/{stream}", "-map", "0:v:0", "-c:v", "copy"]
+    if info["video"] == "hevc":
+        cmd += ["-tag:v", "hvc1"]
+    return cmd + audio + ["-f", "mp4", "-movflags", "frag_keyframe+empty_moov+default_base_moof",
+                          "-frag_duration", "200000", "pipe:1"]
+
+
+@app.on_event("startup")
+async def start_hubs():
+    for cam in LIVE_NO_AUDIO:
+        hubs[cam] = LiveHub(cam)
+        hubs[cam].task = asyncio.create_task(hubs[cam].run())
+
+
+async def hub_stream(ws: WebSocket, hub: LiveHub):
+    q = hub.join()
+
+    async def pump():
+        first = await asyncio.wait_for(q.get(), 25)
+        if not first:
+            return
+        await ws.send_json({"type": "init", "mime": mse_mime(first)})
+        await ws.send_bytes(first)
+        while part := await q.get():
+            await ws.send_bytes(part)
+
+    async def until_closed():
+        while (await ws.receive())["type"] != "websocket.disconnect":
+            pass
+
+    tasks = [asyncio.create_task(pump()), asyncio.create_task(until_closed())]
+    try:
+        done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+        if tasks[0] in done and isinstance(tasks[0].exception(), asyncio.TimeoutError):
+            await ws.send_json({"type": "error", "msg": "Camera không gửi hình, thử lại sau."})
+    finally:
+        hub.viewers.pop(q, None)
+        for t in tasks:
+            t.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+
+
 @app.websocket("/api/live/{cam}")
 async def live_stream(ws: WebSocket, cam: str, q: str = ""):
     """Tin nhắn đầu: {"type": "init", "mime"} hoặc {"type": "error", "msg"}; sau đó là các khối nhị phân fMP4.
@@ -1827,6 +2012,8 @@ async def live_stream(ws: WebSocket, cam: str, q: str = ""):
     live_viewers += 1
     proc = None
     try:
+        if cam in hubs and q != "sd":
+            return await hub_stream(ws, hubs[cam])
         stream = cam
         if q == "sd":
             try:
@@ -1837,15 +2024,7 @@ async def live_stream(ws: WebSocket, cam: str, q: str = ""):
         if not info.get("video"):
             await ws.send_json({"type": "error", "msg": "Không đọc được luồng từ camera (camera offline?)"})
             return
-        cmd = ["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-rtsp_transport", "tcp",
-               "-stimeout", "10000000", "-i", f"rtsp://{RTSP_HOST}/{stream}", "-map", "0:v:0", "-c:v", "copy"]
-        if info["video"] == "hevc":
-            cmd += ["-tag:v", "hvc1"]
-        if cam not in LIVE_NO_AUDIO:
-            cmd += audio_args(info, LIVE_AUDIO_FOLLOW)
-        # phân mảnh mỗi 0,2 s (không chờ khung khoá) để độ trễ thấp
-        cmd += ["-f", "mp4", "-movflags", "frag_keyframe+empty_moov+default_base_moof",
-                "-frag_duration", "200000", "pipe:1"]
+        cmd = live_cmd(stream, info, [] if cam in LIVE_NO_AUDIO else audio_args(info, LIVE_AUDIO_FOLLOW))
         proc = await asyncio.create_subprocess_exec(*cmd, stdin=asyncio.subprocess.DEVNULL,
                                                     stdout=asyncio.subprocess.PIPE,
                                                     stderr=asyncio.subprocess.DEVNULL)
@@ -1882,7 +2061,7 @@ async def live_stream(ws: WebSocket, cam: str, q: str = ""):
             await proc.wait()
         try:
             await ws.close()
-        except RuntimeError:
+        except (RuntimeError, WebSocketDisconnect):
             pass
 
 
@@ -1892,6 +2071,62 @@ async def live_stream(ws: WebSocket, cam: str, q: str = ""):
 HLS_TTL = 6 * 3600
 hls_tokens: dict[str, dict] = {}  # mã -> {cam, username, session, until, ids (phiên HLS của go2rtc)}
 HLS_TYPES = {"playlist.m3u8": "application/vnd.apple.mpegurl", "init.mp4": "video/mp4", "segment.m4s": "video/iso.segment"}
+
+
+# Ảnh gần trực tiếp cho tivi chỉ giải mã được 1 video một lúc (Samsung): ô đang chọn phát video, các ô khác xem ảnh.
+# Mỗi camera một ffmpeg chỉ giải mã khung khoá (2–4 giây một ảnh, vài % CPU), mọi người xem dùng chung, tự tắt khi
+# không ai hỏi ảnh nữa.
+STILL_IDLE = 20
+stills: dict[str, dict] = {}  # camera -> {jpg, at (lúc có ảnh), asked (lúc hỏi gần nhất), ready}
+stills_lock = threading.Lock()
+
+
+def still_reader(cam: str, s: dict):
+    proc = subprocess.Popen(
+        ["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-rtsp_transport", "tcp", "-stimeout", "10000000",
+         "-skip_frame", "nokey", "-i", f"rtsp://{RTSP_HOST}/{cam}", "-an", "-vsync", "0", "-vf", "scale=960:-2",
+         "-f", "image2pipe", "-c:v", "mjpeg", "-q:v", "5", "pipe:1"],
+        stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+
+    def watch():  # luồng đứng thì read() bên dưới chờ mãi: dừng ffmpeg từ đây
+        while proc.poll() is None:
+            now = time.time()
+            if now - s["asked"] > STILL_IDLE or now - s["at"] > 30:
+                proc.kill()
+            time.sleep(1)
+
+    threading.Thread(target=watch, daemon=True).start()
+    buf = b""
+    try:
+        while data := proc.stdout.read1(65536):
+            buf += data
+            while (i := buf.find(b"\xff\xd9")) >= 0:
+                s["jpg"], s["at"], buf = buf[:i + 2], time.time(), buf[i + 2:]
+                s["ready"].set()
+    finally:
+        proc.kill()
+        proc.wait()
+        with stills_lock:
+            if stills.get(cam) is s:
+                del stills[cam]
+
+
+@app.get("/api/live/{cam}/still")
+def live_still(cam: str):
+    check_cam(cam)
+    if not db.execute("SELECT 1 FROM cameras WHERE id = ?", (cam,)).fetchone():
+        raise HTTPException(404, "Không có camera này")
+    now = time.time()
+    with stills_lock:
+        s = stills.get(cam)
+        if s:
+            s["asked"] = now
+        else:
+            s = stills[cam] = {"jpg": None, "at": now, "asked": now, "ready": threading.Event()}
+            threading.Thread(target=still_reader, args=(cam, s), daemon=True).start()
+    if not s["ready"].wait(12):
+        raise HTTPException(503, "Chưa lấy được ảnh từ camera")
+    return Response(s["jpg"], media_type="image/jpeg", headers={"Cache-Control": "no-store"})
 
 
 @app.get("/api/live/{cam}/hls")
@@ -2506,11 +2741,21 @@ def asset_version() -> str:
     return str(max(int((BASE_DIR / "static" / f).stat().st_mtime) for f in ("app.js", "style.css")))
 
 
+def legacy_browser(request: Request) -> bool:
+    """Trình duyệt cũ (Chrome < 80: tivi Samsung Tizen 2019 = Chromium 63, TV box đời cũ) không hiểu cú pháp / CSS
+    mới của app.js, style.css: dùng bản chuyển đổi trong static/legacy (tạo bằng tools/legacy, npm run build)."""
+    ua = request.headers.get("user-agent", "")
+    m = re.search(r"Chrome/(\d+)", ua)
+    old = int(m.group(1)) < 80 if m else bool(re.search(r"Tizen [2-5]\.", ua))
+    return old and (BASE_DIR / "static" / "legacy" / "app.js").exists()
+
+
 @app.get("/")
-def index():
+def index(request: Request):
     html = (BASE_DIR / "static" / "index.html").read_text(encoding="utf-8")
     v = asset_version()
-    html = html.replace("/static/style.css", f"/static/style.css?v={v}").replace("/static/app.js", f"/static/app.js?v={v}")
+    d = "/static/legacy/" if legacy_browser(request) else "/static/"
+    html = html.replace("/static/style.css", f"{d}style.css?v={v}").replace("/static/app.js", f"{d}app.js?v={v}")
     return Response(html, media_type="text/html; charset=utf-8", headers=NO_CACHE)
 
 
@@ -2523,6 +2768,11 @@ def version():
 def login_page(request: Request):
     if current_user(request):
         return RedirectResponse("/", status_code=303)
+    if legacy_browser(request):
+        html = (BASE_DIR / "static" / "login.html").read_text(encoding="utf-8")
+        html = html.replace("/static/login.css", "/static/legacy/login.css")
+        html = html.replace("<script>", '<script src="/static/legacy/login.js"></script>\n  <script>', 1)
+        return Response(html, media_type="text/html; charset=utf-8", headers=NO_CACHE)
     return FileResponse(BASE_DIR / "static" / "login.html", headers=NO_CACHE)
 
 

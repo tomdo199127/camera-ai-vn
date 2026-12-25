@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- App Camera AI cho tivi Samsung (Tizen 4.0 trở lên, tivi 2018+). Mở trang camera ở chế độ TV.
+     Đổi địa chỉ server: bấm nút ĐỎ (A) ở màn hình chờ, hoặc sửa DEFAULT_SERVER trong main.js. -->
+<widget xmlns="http://www.w3.org/ns/widgets" xmlns:tizen="http://tizen.org/ns/widgets"
+        id="http://camera-ai.local/tv" version="1.0.3" viewmodes="maximized">
+  <tizen:application id="CamAiTv001.CameraAI" package="CamAiTv001" required_version="4.0"/>
+  <tizen:profile name="tv-samsung"/>
+  <name>Camera AI</name>
+  <description>Xem camera, cảnh báo trên tivi</description>
+  <icon src="icon.png"/>
+  <content src="index.html"/>
+  <access origin="*" subdomains="true"/>
+  <!-- cho phép mở trang camera ngay trong app (không bật trình duyệt riêng) -->
+  <tizen:allow-navigation>*</tizen:allow-navigation>
+  <tizen:privilege name="http://tizen.org/privilege/internet"/>
+  <tizen:privilege name="http://tizen.org/privilege/tv.inputdevice"/>
+  <tizen:setting screen-orientation="landscape" context-menu="disable" background-support="disable"
+                 encryption="disable" install-location="auto" hwkey-event="enable"/>
+  <feature name="http://tizen.org/feature/screen.size.all"/>
+</widget>

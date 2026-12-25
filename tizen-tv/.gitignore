@@ -1,0 +1,5 @@
+# địa chỉ server riêng của từng nhà
+server.js
+*.wgt
+.buildResult/
+.sign/

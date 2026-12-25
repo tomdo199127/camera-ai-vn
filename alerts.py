@@ -181,22 +181,53 @@ class ZoneMonitor:
     BASELINE = 20
     STALL = 25            # không có khung nào lâu hơn (khung định kỳ là 10 s) = mất luồng / vừa khởi động
     ONE_FRAME_CONF = 0.6  # vùng trong cài đặt zone_one_frame: người chắc từ mức này thì báo ngay từ 1 khung
+    # vùng trong cài đặt zone_need_motion: vật mới phải đang cử động mới được tính (lọc đống đồ, bao tải... bị
+    # nhận nhầm là người). So với khung ~2 giây trước, cần ít nhất MOVE_MIN điểm ảnh trong khung vật thay đổi.
+    MOVE_MIN = float(os.environ.get("LPR_ZONE_MOVE_MIN", 0.03))
+    MOVE_REF = 2.0        # giây: lấy khung cũ nhất trong khoảng này làm mốc so sánh
+    MOVE_VS_BG = 3.0      # và phải gấp ngần này phần nền thay đổi (nắng / mây làm cả khung sáng tối cùng lúc)
+    # cũng các vùng đó: "người" thấy ở đúng một chỗ, khung gần như y hệt, kéo dài quá SPOT_STATIC giây = đồ vật
+    # (bao tải, bạt bị gió lay vẫn có chuyển động). Vật mới trùng chỗ đó không được tính; quên sau SPOT_FORGET giây.
+    # Khung giữ nguyên lần thấy đầu (không đi theo vật): người đi lại thì khung lệch dần, không thành "đồ vật".
+    SPOT_IOU = 0.6
+    SPOT_STATIC = 60
+    SPOT_FORGET = 1800
+    # Chỗ bỏ qua cố định (đồ vật hay bị nhận nhầm, khung lúc to lúc nhỏ): đọc từ zone_spots_<cam>.json cạnh thư
+    # mục ảnh, {"<id vùng>": [[x1, y1, x2, y2], ...]}. So theo phần chồng lên khung nhỏ hơn, không tự học thêm.
+    FIXED_OVERLAP = 0.7   # phần khung nhỏ hơn nằm trong khung kia
+    FIXED_AREA = 4.0      # và diện tích hai khung không chênh quá ngần này lần (người nhỏ đi qua chỗ bạt to)
+
+    # Vùng KHÔNG bật lọc chuyển động mà có khung trong file trên (vd. bao bạt để sát tường): người thật hay đứng
+    # trùng đúng chỗ đồ vật nên không bỏ theo vị trí. Chỉ bỏ khi chỗ đó còn giống hệt hơn 1 phút trước (đồ vật không
+    # bị ai che). Đo 24/12: đồ vật giống 0.84-0.94, người thật cao nhất 0.64.
+    LOOK_IOU = 0.5        # khung trùng khung đã khai
+    LOOK_SAME = 0.76      # tương quan với ảnh nền
+    LOOK_EVERY = 10       # giây giữa 2 ảnh nền
+    LOOK_KEEP = 60        # số ảnh nền giữ lại (10 phút)
+    LOOK_AGE = 1800       # ảnh nền cũ hơn thì bỏ
+    LOOK_OLD = 60         # chỉ so với ảnh nền chụp trước đó ít nhất chừng này giây
 
     def __init__(self, conn, policy, camera_names):
+        self.looks = {}                      # zone id -> [(lúc, ảnh xám)] ảnh nền chỗ đồ vật
         self.conn, self.policy, self.camera_names = conn, policy, camera_names
         self.zones = defaultdict(list)       # camera -> [zone]
         self.present = defaultdict(list)     # zone id -> [[bbox, last_seen, hits, recorded, since, group]]
         self.last_frame = {}                 # camera -> lúc xử lý khung gần nhất
         self.baseline_until = {}             # camera / zone id -> hết giai đoạn học cảnh
+        self.history = defaultdict(list)     # camera -> [(lúc, ảnh xám nhỏ, khung người đã báo)] để xét cử động
+        self.spots = defaultdict(list)       # zone id -> [[khung, lần đầu thấy, lần cuối thấy]] chỗ có vật đứng im
+        self.fixed = {}                      # camera -> (lúc đọc file, {zone id: [khung bỏ qua cố định]})
 
     def load(self, settings, matrix):
         self.zones.clear()
         one_frame = set(filter(None, settings.get("zone_one_frame", "").split(",")))
+        need_motion = set(filter(None, settings.get("zone_need_motion", "").split(",")))
         for r in self.conn.execute("SELECT * FROM zones WHERE enabled = 1"):
             z = dict(r)
             z["points"] = np.array(json.loads(z["points"]), np.float32)
             z["classes"] = set(filter(None, z["classes"].split(",")))
             z["one_frame"] = str(z["id"]) in one_frame
+            z["need_motion"] = str(z["id"]) in need_motion
             if len(z["points"]) >= 3 and z["classes"]:
                 self.zones[z["camera"]].append(z)
         # chế độ "toàn bộ camera": mỗi camera được chọn có thêm một vùng ảo phủ cả khung hình
@@ -215,6 +246,12 @@ class ZoneMonitor:
         if now - self.last_frame.get(cam, 0) > max(self.STALL, HEARTBEAT * 2.5):
             self.baseline_until[cam] = now + self.BASELINE
         self.last_frame[cam] = now
+        gray = ref = None
+        known_all, bg = [], 0.0
+        if any(z.get("need_motion") for z in self.zones.get(cam, [])):
+            gray, ref = self._motion_frames(cam, frame, now)
+            if ref is not None:
+                bg = self._background_change(gray, ref[0], [d[2] for d in dets], w, h)
         for z in self.zones.get(cam, []):
             present = self.present[z["id"]]
             person_ttl = float(z.get("cooldown") or 0) or self.PRESENT_TTL
@@ -224,7 +261,7 @@ class ZoneMonitor:
             zone_start = self.baseline_until.setdefault(z["id"], now + self.BASELINE)
             quiet = now < max(self.baseline_until.get(cam, 0), zone_start)
             poly = (z["points"] * [w, h]).astype(np.int32)
-            new = []
+            new, seen = [], []
             for group, conf, box in dets:
                 if group not in z["classes"]:
                     continue
@@ -238,6 +275,27 @@ class ZoneMonitor:
                     p = [box, now, 0, quiet, now, group]  # vật có sẵn lúc học cảnh: coi như đã ghi
                     present.append(p)
                 p[0], p[1], p[5] = box, now, group
+                seen.append((group, conf, box, p))
+            static = set()
+            if z.get("need_motion"):
+                static = self._update_spots(z, [d[2] for d in seen], now)
+                fixed = self._fixed_spots(cam, z["id"], now)
+                static |= {i for i, d in enumerate(seen) if any(
+                    self._overlap(f, d[2]) >= self.FIXED_OVERLAP for f in fixed)}
+            else:
+                static = self._same_look(cam, z["id"], frame, seen, now)
+            # người / vật đã báo đang thấy trong khung này: chuyển động chỗ họ đứng không tính cho vật mới bên cạnh
+            # (cả chỗ họ đứng ở khung mốc: họ vừa bước đi khỏi đó cũng làm điểm ảnh thay đổi)
+            known = [p[0] for p in present if p[3] and p[1] == now]
+            known_all += known
+            for i, (group, conf, box, p) in enumerate(seen):
+                if p[3]:
+                    continue
+                if i in static:
+                    continue  # đúng chỗ một vật đã đứng im hơn SPOT_STATIC giây
+                if z.get("need_motion") and ref is not None and not self._moving(
+                        gray, ref[0], box, known + ref[1], w, h, bg):
+                    continue  # đứng im hoàn toàn: đồ vật bị nhận nhầm, chưa tính lần thấy này
                 p[2] += 1
                 # cần thấy ở 2 khung liên tiếp để tránh báo nhầm do bóng / nhiễu
                 sure = z.get("one_frame") and group == "person" and conf >= self.ONE_FRAME_CONF
@@ -247,6 +305,128 @@ class ZoneMonitor:
                         new.append((group, conf, box))
             if new:
                 self.alert(cam, z, poly, frame, new, now)
+        if gray is not None:
+            self.history[cam][-1][2].extend(known_all)
+
+    def _motion_frames(self, cam, frame, now):
+        """Ảnh xám nhỏ của khung này và (ảnh, khung người đã báo) của khung mốc ~MOVE_REF giây trước, hoặc None."""
+        small = cv2.resize(frame, (320, 180), interpolation=cv2.INTER_AREA)
+        gray = cv2.GaussianBlur(cv2.cvtColor(small, cv2.COLOR_BGR2GRAY), (5, 5), 0)
+        hist = self.history[cam]
+        recent = [x[1:] for x in hist if now - x[0] <= self.MOVE_REF]
+        # camera đứng im chỉ có khung định kỳ (10 s): so với khung trước đó
+        ref = recent[0] if recent else (hist[-1][1:] if hist and now - hist[-1][0] <= HEARTBEAT * 1.5 else None)
+        hist.append((now, gray, []))
+        hist[:] = [x for x in hist[:-1] if now - x[0] <= self.MOVE_REF] + hist[-1:]
+        return gray, ref
+
+    def _overlap(self, a, b):
+        aa = max(1, (a[2] - a[0]) * (a[3] - a[1]))
+        ab = max(1, (b[2] - b[0]) * (b[3] - b[1]))
+        if max(aa, ab) > min(aa, ab) * self.FIXED_AREA:
+            return 0.0
+        ix = max(0, min(a[2], b[2]) - max(a[0], b[0]))
+        iy = max(0, min(a[3], b[3]) - max(a[1], b[1]))
+        return ix * iy / min(aa, ab)
+
+    def _same_look(self, cam, zid, frame, seen, now):
+        """Chỉ số trong seen của những vật trùng khung đồ vật đã khai mà chỗ đó trông y như hơn LOOK_OLD giây trước.
+        Người vừa tới thì không có trong ảnh cũ; đã báo rồi (p[3]) thì không xét lại."""
+        fixed = self._fixed_spots(cam, zid, now)
+        if not fixed:
+            return set()
+        h, w = frame.shape[:2]
+        X1, Y1 = max(0, min(f[0] for f in fixed) - 40), max(0, min(f[1] for f in fixed) - 40)
+        X2, Y2 = min(w, max(f[2] for f in fixed) + 40), min(h, max(f[3] for f in fixed) + 40)
+        area = cv2.cvtColor(frame[Y1:Y2, X1:X2], cv2.COLOR_BGR2GRAY)
+        refs = self.looks[zid] = [r for r in self.looks.get(zid, []) if now - r[0] < self.LOOK_AGE and r[1].shape == area.shape]
+
+        def patch(img, b):
+            q = img[max(0, int(b[1]) - Y1):max(0, int(b[3]) - Y1), max(0, int(b[0]) - X1):max(0, int(b[2]) - X1)]
+            if min(q.shape) < 16:
+                return None
+            q = cv2.resize(q, (32, max(8, round(q.shape[0] * 32 / q.shape[1]))), interpolation=cv2.INTER_AREA)
+            q = cv2.GaussianBlur(q, (3, 3), 0).astype(np.float32)
+            return (q - q.mean()) / (q.std() + 1e-3)
+
+        static, old = set(), [r for t, r in refs if now - t >= self.LOOK_OLD]
+        for i, (_, _, box, p) in enumerate(seen):
+            if p[3] or not old or not any(iou(f, box) >= self.LOOK_IOU for f in fixed):
+                continue
+            a = patch(area, box)
+            if a is not None and sum(float((a * patch(r, box)).mean()) >= self.LOOK_SAME for r in old) >= min(2, len(old)):
+                static.add(i)
+        if not refs or now - refs[-1][0] >= self.LOOK_EVERY:
+            refs.append((now, area))
+            del refs[:-self.LOOK_KEEP]
+        return static
+
+    def _fixed_spots(self, cam, zid, now):
+        """Chỗ bỏ qua cố định của vùng, đọc lại file mỗi phút (sửa file không cần khởi động lại)."""
+        c = self.fixed.get(cam)
+        if c is None or now - c[0] >= 60:
+            data = {}
+            try:
+                with open(os.path.join(os.path.dirname(IMAGES_DIR), f"zone_spots_{cam}.json")) as f:
+                    for k, v in json.load(f).items():
+                        data[int(k) if str(k).isdigit() else k] = [tuple(x[0] if isinstance(x[0], list) else x)[:4] for x in v]
+            except (OSError, ValueError, TypeError, IndexError):
+                pass
+            c = self.fixed[cam] = (now, data)
+        return c[1].get(zid, [])
+
+    def _update_spots(self, z, boxes, now):
+        """Ghi nhận vị trí các vật trong vùng; trả về chỉ số những vật nằm đúng chỗ đã đứng im đủ lâu."""
+        spots = self.spots[z["id"]]
+        spots[:] = [s for s in spots if now - s[2] < (self.SPOT_FORGET if s[2] - s[1] >= self.SPOT_STATIC else 300)]
+        static = set()
+        for i, box in enumerate(boxes):
+            s = max(spots, key=lambda s: iou(s[0], box), default=None)
+            if s is None or iou(s[0], box) < self.SPOT_IOU:
+                spots.append([box, now, now])
+                continue
+            if s[2] - s[1] >= self.SPOT_STATIC:
+                static.add(i)
+            s[2] = now
+        if len(spots) > 300:  # người đi lại để lại nhiều chỗ ngắn hạn: bỏ bớt chỗ cũ, giữ chỗ đứng im
+            keep = sorted(spots, key=lambda s: (s[2] - s[1] >= self.SPOT_STATIC, s[2]))[-300:]
+            spots[:] = keep
+        return static
+
+    @staticmethod
+    def _cell(b, sx, sy):
+        return (int(b[0] * sx), int(b[1] * sy), int(np.ceil(b[2] * sx)), int(np.ceil(b[3] * sy)))
+
+    def _background_change(self, gray, ref, boxes, w, h):
+        """Tỉ lệ điểm ảnh thay đổi ở phần nền (ngoài mọi vật phát hiện được): cao khi nắng / mây / camera chỉnh sáng."""
+        sx, sy = gray.shape[1] / w, gray.shape[0] / h
+        mask = np.ones(gray.shape, bool)
+        for b in boxes:
+            x1, y1, x2, y2 = self._cell(b, sx, sy)
+            mask[max(0, y1):max(0, y2), max(0, x1):max(0, x2)] = False
+        if mask.sum() < mask.size * 0.2:
+            return 0.0
+        return float((cv2.absdiff(gray, ref) > 25)[mask].mean())
+
+    def _moving(self, gray, ref, box, known, w, h, bg=0.0):
+        """Trong khung vật (trừ phần chồng lên người đã báo) có đủ điểm ảnh thay đổi so với khung mốc không,
+        và thay đổi rõ hơn hẳn phần nền."""
+        sx, sy = gray.shape[1] / w, gray.shape[0] / h
+
+        def cell(b):
+            return self._cell(b, sx, sy)
+
+        x1, y1, x2, y2 = cell(box)
+        x2, y2 = max(x2, x1 + 1), max(y2, y1 + 1)
+        mask = np.ones((y2 - y1, x2 - x1), bool)
+        for k in known:
+            kx1, ky1, kx2, ky2 = cell(k)
+            mask[max(0, ky1 - y1):max(0, ky2 - y1), max(0, kx1 - x1):max(0, kx2 - x1)] = False
+        if mask.sum() < mask.size * 0.25:
+            return False  # gần như nằm trọn trong người đã báo: không tách được, coi là đứng im
+        changed = cv2.absdiff(gray[y1:y2, x1:x2], ref[y1:y2, x1:x2]) > 25
+        moved = float(changed[mask].mean())
+        return moved >= self.MOVE_MIN and moved >= bg * self.MOVE_VS_BG
 
     def alert(self, cam, z, poly, frame, new, now):
         group, conf, box = max(new, key=lambda d: d[1])
