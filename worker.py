@@ -59,6 +59,9 @@ BURST_MAX = int(os.environ.get("LPR_BURST_MAX", 15))
 # trong hoặc sát vùng (trong giờ báo) thì camera cũng được xử lý liên tục ZONE_BURST_SECS giây. 0 = tắt.
 ZONE_BURST_SECS = float(os.environ.get("LPR_ZONE_BURST_SECS", 2.0))
 ZONE_BURST_AREA = float(os.environ.get("LPR_ZONE_BURST_AREA", 0.06))
+# số luồng CPU cho mỗi lần nhận diện người / xe: worker riêng của camera cần quét vùng nhanh thì đặt cao hơn
+OBJECT_THREADS = max(1, int(os.environ.get("LPR_OBJECT_THREADS", 2)))
+SCAN_INTERVAL = float(os.environ.get("LPR_SCAN_INTERVAL", 0))   # giây giữa 2 lần quét khi không có chuyển động; 0 = theo Cài đặt
 # chạy song song nhiều worker, mỗi worker một nhóm camera (vòng xử lý là tuần tự nên một worker chỉ dùng ~1 nhân CPU):
 # LPR_WORKER_CAMS = chỉ xử lý các camera này; LPR_WORKER_SKIP = bỏ các camera này (worker chính, nhận mọi camera còn lại
 # kể cả camera mới thêm). LPR_WORKER_PRIMARY=0: worker phụ, không dọn dữ liệu cũ (chỉ worker chính làm).
@@ -876,7 +879,8 @@ def main():
                 settings = get_settings(conn)
                 notifier.settings = settings
                 # chu kỳ quét định kỳ khi không có chuyển động, chỉnh trong trang Cài đặt
-                alerts.HEARTBEAT = min(60.0, max(2.0, float(settings.get("scan_interval") or alerts.HEARTBEAT)))
+                # (LPR_SCAN_INTERVAL: đặt riêng cho worker của camera cần cảnh giác cao)
+                alerts.HEARTBEAT = SCAN_INTERVAL or min(60.0, max(2.0, float(settings.get("scan_interval") or alerts.HEARTBEAT)))
                 matrix = notify_matrix(settings, [r["id"] for r in cams])
                 policy.load(settings, matrix)
                 zones.load(settings, matrix)
@@ -895,7 +899,7 @@ def main():
                 object_cams = face_cams | track_cams | {c for c in zones.cameras() if mine(c)} | lpr_cams
                 if object_cams and objects is None:
                     from detector import ObjectDetector
-                    objects = ObjectDetector()
+                    objects = ObjectDetector(threads=OBJECT_THREADS)
                 if face_cams and face_monitor is None:
                     from faces import FaceAnalyzer
                     face_monitor = FaceMonitor(conn, policy, FaceAnalyzer(), camera_names)
@@ -936,7 +940,12 @@ def main():
                     continue
                 fps_counter[cam] += 1
                 dets = objects.detect(frame) if cam in object_cams else None
-                # đọc biển trước tiên: xe chạy nhanh chỉ ở trong khung vài giây
+                # vùng quét trước (chỉ vài ms): đọc biển mất tới cả giây khi đông xe, không để tin báo có người phải chờ
+                if dets is not None:
+                    zones.process(cam, frame, dets, now)
+                    if ZONE_BURST_SECS > 0 and dets and zone_burst(zones, cam, dets, frame.shape, now):
+                        burst_until[cam] = max(burst_until.get(cam, 0), now + ZONE_BURST_SECS)
+                # rồi đọc biển ngay: xe chạy nhanh chỉ ở trong khung vài giây
                 if cam in lpr_cams:
                     if dets is not None:
                         parked.update(cam, dets, tracks, conn, now)
@@ -965,9 +974,6 @@ def main():
                         if BURST_SECS > 0 and now - p.start < BURST_SECS:
                             burst_until[cam] = max(burst_until.get(cam, 0), p.start + BURST_SECS)
                 if dets is not None:
-                    zones.process(cam, frame, dets, now)
-                    if ZONE_BURST_SECS > 0 and dets and zone_burst(zones, cam, dets, frame.shape, now):
-                        burst_until[cam] = max(burst_until.get(cam, 0), now + ZONE_BURST_SECS)
                     recognized = face_monitor.process(cam, frame, dets, now) if cam in face_cams else []
                     if cam in track_cams:
                         visits.process(cam, frame, dets, now)

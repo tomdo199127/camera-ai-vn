@@ -17,6 +17,7 @@ import time
 import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta
+from functools import partial
 from pathlib import Path
 
 import cv2
@@ -48,20 +49,18 @@ FAST_RETRY_CAMS = set(filter(None, os.environ.get("LPR_FAST_RETRY_CAMS", "").spl
 FAST_RETRY = 3
 FAST_TRIES = 10
 
-# Biểu thức asetpts sửa giờ tiếng đếm theo số mẫu (Xiaomi qua go2rtc). Biến ffmpeg:
+# Tiếng trực tiếp của Xiaomi: go2rtc (bản sửa, xem go2rtc/src/README.md) gắn giờ camera cho từng gói tiếng, cùng đồng hồ
+# với hình, nên camera bỏ gói tiếng (Wi-Fi yếu) thì giờ tiếng có khoảng hở đúng chỗ, aresample chỉ việc chèn khoảng lặng.
+# Phát lại thẻ nhớ (backfill) vẫn đếm giờ theo số mẫu nên cần biểu thức asetpts dưới đây. Biến ffmpeg:
 #   2 = độ chênh giờ nhận gói - giờ theo số mẫu; mất tiếng bao nhiêu thì độ chênh tăng bấy nhiêu
-#   0 = mức đáy của độ chênh: theo xuống ngay (gói đến trễ chỉ làm độ chênh tăng tạm), theo lên chậm 20 ms/s
-#       (camera gửi thiếu mẫu + mất gói lẻ tẻ có lúc tới ~8 ms/s; theo lên chậm hơn mức đó thì tiếng đi trước hình
-#       ngày càng xa, ~5 s sau nửa giờ), riêng khi gói đến sau khoảng ngắt > 0.5 s (rớt mạng) thì nhảy lên ngay
+#   0 = mức đáy của độ chênh: theo xuống ngay (gói đến trễ chỉ làm độ chênh tăng tạm), theo lên chậm 20 ms/s,
+#       riêng khi gói đến sau khoảng ngắt > 0.5 s (rớt mạng) thì nhảy lên ngay
 #   1 = mức đáy lúc 15 s đầu (sau đợt gói dồn lúc ffmpeg mới mở luồng); 3, 4 = giờ nhận gói trước / khoảng ngắt
 # Giờ tiếng = giờ theo số mẫu + (mức đáy hiện tại - mức đáy ban đầu).
-# {follow} = tốc độ theo lên (giây / giây). Ghi hình: 0.02. Xem trực tiếp: LIVE_AUDIO_FOLLOW, vì camera Wi-Fi yếu
-# hụt tới ~22 ms/s: theo lên chậm hơn thì giờ tiếng tụt sau giờ thật ~1,3 s mỗi phút, ffmpeg giữ hình lại
-# chờ tiếng cho khớp nên hình trực tiếp trễ dần (tới chục giây) đến khi có lần rớt mạng > 0.5 s mới đặt lại.
 AUDIO_RETIME = (
     "st(2,(RTCTIME-RTCSTART)/1000000-(PTS-STARTPTS)*TB);"
     "st(4,(RTCTIME-RTCSTART)/1000000-ld(3));st(3,(RTCTIME-RTCSTART)/1000000);"
-    "st(0,if(eq(N,0),ld(2),if(gt(ld(4),0.5),max(ld(2),ld(0)),min(ld(2),ld(0)+{follow}*ld(4)))));"
+    "st(0,if(eq(N,0),ld(2),if(gt(ld(4),0.5),max(ld(2),ld(0)),min(ld(2),ld(0)+0.02*ld(4)))));"
     "if(lt((PTS-STARTPTS)*TB,15),st(1,ld(0)));"
     "PTS+if(gte((PTS-STARTPTS)*TB,15),ld(0)-ld(1),0)/TB"
 )
@@ -104,12 +103,9 @@ def probe(url: str) -> dict:
     return found
 
 
-LIVE_AUDIO_FOLLOW = 0.06
-
-
-def audio_args(info: dict, follow: float = 0.02) -> list[str]:
+def audio_args(info: dict, playback: bool = False) -> list[str]:
     """Tham số ffmpeg cho tiếng (dùng cả cho ghi hình lẫn xem trực tiếp trên web);
-    [] = bỏ tiếng (không có tiếng, hoặc tiếng lệch thời gian không sửa được). follow: xem AUDIO_RETIME."""
+    [] = bỏ tiếng (không có tiếng, hoặc tiếng lệch thời gian không sửa được). playback: phát lại thẻ nhớ, xem AUDIO_RETIME."""
     audio, ratio, rate = info.get("audio"), info.get("audio_ratio"), info.get("audio_rate") or 8000
     if not audio:
         return []
@@ -118,13 +114,13 @@ def audio_args(info: dict, follow: float = 0.02) -> list[str]:
                                    ["-c:a", "aac", "-ar", "16000", "-ac", "1", "-b:a", "32k"])
     if 1.7 <= ratio <= 2.3 and audio != "aac":
         # tần số thật gấp đôi tần số khai báo: đặt lại tần số (không đổi dữ liệu) để tiếng đúng tốc độ và khớp hình.
-        # Giờ của tiếng ở luồng này là đếm số mẫu nên camera rớt mạng thì tiếng bị nối liền, đi sớm hơn hình
-        # (hình theo giờ camera nên có khoảng hở) => asetpts bù theo giờ nhận gói, aresample chèn khoảng lặng.
+        # Mất gói tiếng thì aresample chèn khoảng lặng (hở từ 0.1 s; hụt ít hơn thì kéo giãn dần cho khớp).
         # flags=res bật sẵn bộ lấy mẫu: không có thì lần đầu tiếng lệch 0.03-0.3 s (min_comp..min_hard_comp) aresample
         # tự khởi tạo lại và first_pts=0 đưa giờ tiếng về 0, tiếng dồn cục rồi trễ hẳn so với hình đến khi ffmpeg dừng.
         real = rate * 2
-        return ["-map", "0:a:0", "-af", f"asetrate={real},asetpts='{AUDIO_RETIME.format(follow=follow)}',"
-                f"aresample={real}:async=400:min_comp=0.03:min_hard_comp=0.3:first_pts=0:flags=res",
+        retime, hard = (f"asetpts='{AUDIO_RETIME}',", 0.3) if playback else ("", 0.1)
+        return ["-map", "0:a:0", "-af", f"asetrate={real},{retime}"
+                f"aresample={real}:async=400:min_comp=0.03:min_hard_comp={hard}:first_pts=0:flags=res",
                 "-c:a", "aac", "-ac", "1", "-b:a", "32k"]
     return []
 
@@ -201,8 +197,7 @@ class Recorder:
                "-rtsp_transport", "tcp", "-stimeout", "10000000", "-i", url, "-map", "0:v:0", "-c:v", "copy"]
         if self.codec == "hevc":
             cmd += ["-tag:v", "hvc1"]  # Safari / iPhone chỉ phát H.265 trong MP4 khi có tag hvc1
-        # camera Wi-Fi yếu hụt nhiều mẫu tiếng: theo giờ tiếng nhanh như xem trực tiếp, không thì tiếng tụt dần sau hình
-        audio = audio_args(info, LIVE_AUDIO_FOLLOW if self.cam in FAST_RETRY_CAMS else 0.02) if self.audio else []
+        audio = audio_args(info) if self.audio else []
         if self.audio and info.get("audio") and not audio:
             print(f"{datetime.now():%H:%M:%S}  {self.cam:<8}  tiếng lệch thời gian "
                   f"(x{info.get('audio_ratio') or 0:.2f}), chỉ ghi hình", flush=True)
@@ -330,7 +325,7 @@ class Recorder:
 
     def check_reconnect(self, now: float):
         """Tiếng giữ nguyên giờ của camera (Dahua): go2rtc nối lại thì giờ tiếng nhảy lung tung mà ffmpeg không biết,
-        tiếng dồn cục hoặc lệch => ghi lại ngay. Xiaomi không cần: tiếng đã qua asetpts theo giờ nhận gói."""
+        tiếng dồn cục hoặc lệch => ghi lại ngay. Xiaomi không cần: tiếng và hình cùng theo đồng hồ camera."""
         if now < self.producer_at:
             return
         self.producer_at = now + RECONNECT_POLL
@@ -712,7 +707,7 @@ def main():
     print(f"Recorder đã chạy, lưu video vào {REC_DIR}", flush=True)
     last_cleanup = 0.0
     thumbs = Thumbs()
-    backfill = Backfill(recorders, thumbs, audio_args)
+    backfill = Backfill(recorders, thumbs, partial(audio_args, playback=True))
     backfill.start()
     offload = Offload()
     offload.start()

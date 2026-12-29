@@ -641,6 +641,9 @@ button.danger-text { color: var(--danger); }
   background: rgba(0, 0, 0, .6); color: #fff; text-align: center;
 }
 .pb-msg.show { display: grid; }
+.pb-wait { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
+.pb-wait[hidden] { display: none; }
+.pb-wait .spin { width: 44px; height: 44px; border-width: 4px; border-color: rgba(255, 255, 255, .3); border-top-color: #fff; }
 .pb-controls { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .pb-controls .grow { flex: 1; }
 .pb-controls button { min-width: 48px; font-variant-numeric: tabular-nums; }
@@ -906,4 +909,31 @@ html.app.live-fit #view > .head-row h1 { display: none; }
   .ev-stats { gap: 6px; margin-bottom: 10px; }
   .det-filters .filters-more .grow { display: none; }
   .det-filters .filters-more .check { grid-column: 1 / -1; }
+}
+
+/* ---------- đang tải ---------- */
+.spin {
+  display: inline-block; width: 26px; height: 26px; border-radius: 50%;
+  border: 3px solid var(--border); border-top-color: var(--accent); animation: spin .8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.loading-box { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+/* vạch chạy trên cùng khi đang chờ máy chủ */
+html::before {
+  content: ""; position: fixed; top: 0; left: 0; z-index: 200; width: 100%; height: 3px; pointer-events: none;
+  background: var(--accent); transform: translateX(-100%); opacity: 0; transition: opacity .2s;
+}
+html.loading::before { opacity: 1; animation: load-bar 1.2s ease-in-out infinite; }
+@keyframes load-bar { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+/* khung xương: chỗ của thẻ sắp hiện, sáng tối nhẹ */
+.skel { pointer-events: none; box-shadow: none; }
+.skel .thumb, .skel .pb-thumb, .skel .body i, .skel-num { background: var(--border); animation: skel 1.2s ease-in-out infinite alternate; }
+.skel .body i { display: block; height: 14px; border-radius: 6px; }
+.skel .body i.short { width: 60%; margin-top: 8px; height: 11px; }
+.skel-num { display: inline-block; width: 2.2em; height: .8em; border-radius: 6px; }
+@keyframes skel { from { opacity: .9; } to { opacity: .4; } }
+@media (prefers-reduced-motion: reduce) {
+  .spin { animation-duration: 2.4s; }
+  html.loading::before { animation: none; transform: none; opacity: .6; }
+  .skel .thumb, .skel .pb-thumb, .skel .body i, .skel-num { animation: none; }
 }

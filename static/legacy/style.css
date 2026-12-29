@@ -2431,6 +2431,28 @@ button.danger-text {
   display: grid;
 }
 
+.pb-wait {
+  pointer-events: none;
+  place-items: center;
+  display: grid;
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  right: 0;
+}
+
+.pb-wait[hidden] {
+  display: none;
+}
+
+.pb-wait .spin {
+  border-width: 4px;
+  border-color: #fff #ffffff4d #ffffff4d;
+  width: 44px;
+  height: 44px;
+}
+
 .pb-controls {
   flex-wrap: wrap;
   align-items: center;
@@ -3604,5 +3626,113 @@ html.app.live-fit #view > .head-row h1 {
 
   .det-filters .filters-more .check {
     grid-column: 1 / -1;
+  }
+}
+
+.spin {
+  border: 3px solid var(--border);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  width: 26px;
+  height: 26px;
+  animation: .8s linear infinite spin;
+  display: inline-block;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.loading-box {
+  flex-direction: column;
+  align-items: center;
+  grid-gap: 12px;gap: 12px;
+  display: flex;
+}
+
+html:before {
+  content: "";
+  z-index: 200;
+  pointer-events: none;
+  background: var(--accent);
+  opacity: 0;
+  width: 100%;
+  height: 3px;
+  transition: opacity .2s;
+  position: fixed;
+  top: 0;
+  left: 0;
+  transform: translateX(-100%);
+}
+
+html.loading:before {
+  opacity: 1;
+  animation: 1.2s ease-in-out infinite load-bar;
+}
+
+@keyframes load-bar {
+  from {
+    transform: translateX(-100%);
+  }
+
+  to {
+    transform: translateX(100%);
+  }
+}
+
+.skel {
+  pointer-events: none;
+  box-shadow: none;
+}
+
+.skel .thumb, .skel .pb-thumb, .skel .body i, .skel-num {
+  background: var(--border);
+  animation: 1.2s ease-in-out infinite alternate skel;
+}
+
+.skel .body i {
+  border-radius: 6px;
+  height: 14px;
+  display: block;
+}
+
+.skel .body i.short {
+  width: 60%;
+  height: 11px;
+  margin-top: 8px;
+}
+
+.skel-num {
+  border-radius: 6px;
+  width: 2.2em;
+  height: .8em;
+  display: inline-block;
+}
+
+@keyframes skel {
+  from {
+    opacity: .9;
+  }
+
+  to {
+    opacity: .4;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spin {
+    animation-duration: 2.4s;
+  }
+
+  html.loading:before {
+    opacity: .6;
+    animation: none;
+    transform: none;
+  }
+
+  .skel .thumb, .skel .pb-thumb, .skel .body i, .skel-num {
+    animation: none;
   }
 }

@@ -36,11 +36,12 @@ from starlette.concurrency import run_in_threadpool
 from common import (BASE_DIR, GO2RTC_API, IMAGES_DIR, MODELS_DIR, REC_DIR, REC_STATUS, RTSP_HOST, go2rtc_sources, NOTIFY_MODES, connect,
                     get_settings, init_db, merge_visitors, notify_matrix, rec_limit_gb)
 import ai
+import recparts
 import s3store
 import search
 from detector import GROUP_LABELS
 from backfill import SEGMENT, file_start, note_skip
-from recorder import LIVE_AUDIO_FOLLOW, audio_args, probe
+from recorder import audio_args, probe
 
 # thử link camera đọc RTSP giống worker: qua TCP, tắt cảnh báo HEVC lúc chờ keyframe
 os.environ.setdefault("OPENCV_FFMPEG_CAPTURE_OPTIONS", "rtsp_transport;tcp")
@@ -126,7 +127,7 @@ PATH_PERMS = [
     ("/api/users", {"users"}, {"users"}),
 ]
 # ai đăng nhập cũng dùng được (ảnh chụp đi kèm dữ liệu của nhiều trang)
-OPEN_PATHS = {"/api/me", "/api/me/password", "/api/me/camera-order", "/api/logout", "/api/sessions", "/api/version", "/api/health"}
+OPEN_PATHS = {"/api/me", "/api/me/password", "/api/me/camera-order", "/api/logout", "/api/sessions", "/api/version", "/api/health", "/api/client-log"}
 OPEN_PREFIXES = ("/api/sessions/", "/images/")
 PW_ITERS = 240_000
 USERNAME_RE = re.compile(r"[A-Za-z0-9_.-]{2,32}")
@@ -880,6 +881,8 @@ def sd_stream(cam: str) -> str:
 def drop_sd_stream(cam: str):
     live_probe.pop(cam, None)  # link mới: đọc lại mã hoá lần xem sau
     live_probe.pop(SD_PREFIX + cam, None)
+    if cam in hubs:
+        hubs[cam].stale = True
     sources = go2rtc_sources() or {}
     for name in (SD_PREFIX + cam, TALK_PREFIX + cam):  # luồng nói qua loa: tạo lại khi cần
         if name in sources:
@@ -1656,7 +1659,10 @@ def recording_day(cam: str, day: str):
     m = % khung hình thay đổi trong phút (recorder.py tính, chưa có thì null), th = đã có ảnh thu nhỏ <tên>.jpg."""
     if not DATE_RE.match(day):
         raise HTTPException(400, "Ngày phải có dạng YYYY-MM-DD")
-    d = rec_cam_dir(cam) / day
+    return day_segments(rec_cam_dir(cam) / day, cam, day)
+
+
+def day_segments(d: Path, cam: str, day: str) -> list[dict]:
     remote = s3store.day_segs(cam, day)  # phút đã chuyển lên S3: file không còn trên máy, ảnh thu nhỏ vẫn còn
     if not d.is_dir() and not remote:
         return []
@@ -1686,6 +1692,24 @@ def recording_day(cam: str, day: str):
             seg["s3"] = 1
         segs.append(seg)
     return segs
+
+
+@app.get("/rec/{cam}/{day}/part/{name}")
+def recording_part(cam: str, day: str, name: str, start: float = 0):
+    """Một phút video dạng fMP4 từ khung khoá ngay trước giây `start`, để trang nối các phút vào một thẻ video duy nhất
+    (trình duyệt nhúng trên iPhone không cho tự mở file kế tiếp). X-Mime: mã hoá, X-Dur: độ dài cả phút."""
+    if not DATE_RE.match(day) or not REC_FILE.match(name):
+        raise HTTPException(404, "Không có video này")
+    path = rec_cam_dir(cam) / day / name
+    if not path.exists():
+        path = recording_from_s3(cam, day, name).path
+    try:
+        p = recparts.package(path)
+        mime = mse_mime(p["init"])
+    except (ValueError, IndexError, TypeError):
+        raise HTTPException(404, "Không đọc được video này") from None
+    return Response(p["init"] + p["data"][recparts.part_at(p, start):], media_type="video/mp4",
+                    headers={"X-Mime": mime, "X-Dur": f"{p['dur']:.3f}", "Cache-Control": "no-store"})
 
 
 @app.get("/rec/{cam}/{day}/s3/{name}")
@@ -1767,6 +1791,16 @@ live_probe: dict[str, tuple[float, dict]] = {}  # camera -> (lúc đọc, probe(
 LIVE_PROBE_TTL = 12 * 3600  # mã hoá chỉ đổi khi đổi link camera (khi đó xoá khỏi live_probe)
 
 
+def recorder_info(cam: str) -> dict:
+    """Mã hoá hình / tiếng recorder đang dùng; {} nếu camera không đang ghi."""
+    try:
+        c = json.loads(REC_STATUS.read_text()).get("cameras", {}).get(cam, {})
+    except (OSError, ValueError):
+        c = {}
+    info = c.get("probe") or {}
+    return info if c.get("recording") and info.get("video") else {}
+
+
 def live_info(cam: str) -> dict:
     """Mã hoá hình / tiếng của camera: lấy của recorder nếu đang ghi, không thì đọc thử luồng (~8 s, nhớ 12 giờ)."""
     if cam.startswith(SD_PREFIX):  # luồng phụ: tiếng như luồng chính, chỉ cần biết mã hoá hình (đọc nhanh)
@@ -1783,12 +1817,8 @@ def live_info(cam: str) -> dict:
             if info.get("video"):
                 live_probe[cam] = (time.time(), info)
         return {**main, **info} if info.get("video") else {}
-    try:
-        c = json.loads(REC_STATUS.read_text()).get("cameras", {}).get(cam, {})
-    except (OSError, ValueError):
-        c = {}
-    if c.get("recording") and (c.get("probe") or {}).get("video"):
-        return c["probe"]
+    if info := recorder_info(cam):
+        return info
     t, info = live_probe.get(cam, (0.0, {}))
     if info and time.time() - t < LIVE_PROBE_TTL:
         return info
@@ -1843,36 +1873,62 @@ def mse_mime(init: bytes) -> str:
     return f'video/mp4; codecs="{",".join(codecs)}"'
 
 
-# Camera xem không kèm tiếng (LIVE_NO_AUDIO, Wi-Fi yếu): một ffmpeg chạy sẵn cho mọi người xem, giữ hình từ khung khoá
-# gần nhất. Người mới vào nhận ngay đoạn đó nên có hình liền, không phải chờ khung khoá kế tiếp (tới 3 s, Wi-Fi
-# đang nghẽn thì lâu hơn nhiều).
+# Mỗi camera đang ghi hình có một ffmpeg chạy sẵn cho mọi người xem (~1% CPU), giữ hình từ khung khoá gần nhất. Người
+# mới vào nhận ngay đoạn đó nên có hình liền, không phải chờ khung khoá kế tiếp (2-4 s, Wi-Fi đang nghẽn thì lâu hơn
+# nhiều). Máy yếu: LPR_LIVE_READY=0 thì chỉ giữ sẵn camera trong LIVE_NO_AUDIO, camera khác mỗi người xem một ffmpeg.
+HUB_ALL = os.environ.get("LPR_LIVE_READY", "1") != "0"
 HUB_FRESH = 15    # hình giữ sẵn cũ hơn mức này (giây) thì không gửi, tránh tưởng hình cũ là trực tiếp
 HUB_BACKLOG = 50  # người xem mạng chậm dồn quá số đoạn này (~10 s) thì bỏ, nhảy tới khung khoá kế
+HUB_RENEW = 1800  # chạy lâu hơn mức này (giây) mà không ai xem thì mở lại ffmpeg, để tiếng không lệch dần khỏi hình
 hubs: dict[str, "LiveHub"] = {}
 
 
-def frag_is_key(moof: bytes) -> bool:
-    """Đoạn fMP4 (một track hình) có bắt đầu bằng khung khoá không: xem cờ của khung đầu trong trun / tfhd."""
-    flags = 0
-    if (k := moof.find(b"tfhd")) > 0:
-        f, o = int.from_bytes(moof[k + 5:k + 8], "big"), k + 12
-        o += 8 * bool(f & 0x1) + 4 * bool(f & 0x2) + 4 * bool(f & 0x8) + 4 * bool(f & 0x10)
-        if f & 0x20:
-            flags = int.from_bytes(moof[o:o + 4], "big")
-    if (k := moof.find(b"trun")) > 0:
-        f, o = int.from_bytes(moof[k + 5:k + 8], "big"), k + 12
-        o += 4 * bool(f & 0x1)
-        if f & 0x4:
-            flags = int.from_bytes(moof[o:o + 4], "big")
-        elif f & 0x400:
-            o += 4 * bool(f & 0x100) + 4 * bool(f & 0x200)
-            flags = int.from_bytes(moof[o:o + 4], "big")
-    return not flags & 0x10000  # sample_is_non_sync_sample
+def mp4_boxes(data: bytes, start: int = 0, end: int | None = None):
+    """(loại, đầu nội dung, hết hộp) của từng hộp MP4 nằm liền nhau trong data[start:end]."""
+    end = len(data) if end is None else end
+    while start + 8 <= end:
+        size = int.from_bytes(data[start:start + 4], "big")
+        if size < 8 or start + size > end:
+            return
+        yield data[start + 4:start + 8], start + 8, start + size
+        start += size
+
+
+def frag_video(head: bytes) -> bool | None:
+    """Đoạn fMP4: None nếu không có hình (chỉ tiếng), không thì hình có bắt đầu bằng khung khoá không. Hình luôn là
+    track 1 (live_cmd); đọc cờ của khung đầu trong trun, không có thì cờ mặc định trong tfhd."""
+    for kind, a, b in mp4_boxes(head):
+        if kind != b"moof":
+            continue
+        for kind, a2, b2 in mp4_boxes(head, a, b):
+            if kind != b"traf":
+                continue
+            track, flags = 0, 0
+            for kind, o, _ in mp4_boxes(head, a2, b2):
+                f = int.from_bytes(head[o + 1:o + 4], "big")
+                if kind == b"tfhd":
+                    track, o = int.from_bytes(head[o + 4:o + 8], "big"), o + 8
+                    o += 8 * bool(f & 0x1) + 4 * bool(f & 0x2) + 4 * bool(f & 0x8) + 4 * bool(f & 0x10)
+                    if f & 0x20:
+                        flags = int.from_bytes(head[o:o + 4], "big")
+                elif kind == b"trun" and track == 1:
+                    if not int.from_bytes(head[o + 4:o + 8], "big"):
+                        continue
+                    o += 8 + 4 * bool(f & 0x1)
+                    if f & 0x4:
+                        flags = int.from_bytes(head[o:o + 4], "big")
+                    elif f & 0x400:
+                        o += 4 * bool(f & 0x100) + 4 * bool(f & 0x200)
+                        flags = int.from_bytes(head[o:o + 4], "big")
+                    return not flags & 0x10000  # sample_is_non_sync_sample
+    return None
 
 
 class LiveHub:
     def __init__(self, cam: str):
         self.cam, self.init, self.parts, self.at = cam, b"", [], 0.0
+        self.cmd: list[str] = []
+        self.stale = False  # camera đổi link / đổi mã hoá: mở lại ffmpeg
         self.viewers: dict[asyncio.Queue, bool] = {}  # hàng đợi của người xem -> đang chờ khung khoá
 
     def join(self) -> asyncio.Queue:
@@ -1885,12 +1941,13 @@ class LiveHub:
         self.viewers[q] = not fresh
         return q
 
-    def push(self, frag: bytes, key: bool):
+    def push(self, frag: bytes, key: bool | None):
         if key or len(self.parts) > 150:  # mất khung khoá quá 30 s: bỏ, chờ khung khoá mới
             self.parts = []
         if key or self.parts:
             self.parts.append(frag)
-        self.at = time.time()
+        if key is not None:
+            self.at = time.time()
         for q, wait in self.viewers.items():
             if q.qsize() > HUB_BACKLOG:
                 while not q.empty():
@@ -1902,8 +1959,10 @@ class LiveHub:
             self.viewers[q] = wait
 
     async def read(self, proc):
-        buf, head = b"", b""
+        buf, head, started = b"", b"", time.time()
         while chunk := await asyncio.wait_for(proc.stdout.read(1 << 16), 30):
+            if self.stale or (not self.viewers and time.time() - started > HUB_RENEW):
+                return
             buf += chunk
             while len(buf) >= 8 and len(buf) >= (size := int.from_bytes(buf[:4], "big")):
                 if size < 8:
@@ -1915,17 +1974,27 @@ class LiveHub:
                     for q in self.viewers:
                         q.put_nowait(self.init)
                 elif kind == b"mdat":
-                    self.push(head, frag_is_key(head[:-size]))
+                    self.push(head, frag_video(head[:-size]))
                     head = b""
 
+    def drop(self):
+        """Luồng mới có giờ mới: người đang xem phải nối lại từ đầu."""
+        self.init, self.parts = b"", []
+        for q in self.viewers:
+            q.put_nowait(None)
+        self.viewers.clear()
+
     async def run(self):
+        fails = 0
         while True:
             proc = None
+            self.stale = False
             try:
                 info = await run_in_threadpool(live_info, self.cam)
                 if info.get("video"):
+                    self.cmd = hub_cmd(self.cam, info)
                     proc = await asyncio.create_subprocess_exec(
-                        *live_cmd(self.cam, info, []), stdin=asyncio.subprocess.DEVNULL,
+                        *self.cmd, stdin=asyncio.subprocess.DEVNULL,
                         stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL)
                     await self.read(proc)
             except (asyncio.TimeoutError, OSError):
@@ -1936,11 +2005,13 @@ class LiveHub:
                 if proc and proc.returncode is None:
                     proc.kill()
                     await proc.wait()
-            self.init, self.parts = b"", []
-            for q in self.viewers:  # luồng mới có giờ mới: người đang xem nối lại từ đầu
-                q.put_nowait(None)
-            self.viewers.clear()
-            await asyncio.sleep(2)
+            fails = 0 if self.init else fails + 1
+            self.drop()
+            # camera đang tắt thì thưa dần tới 20 s một lần; có người chờ xem thì thử lại ngay
+            for i in range(min(20, 2 ** min(fails, 5))):
+                if i and self.viewers:
+                    break
+                await asyncio.sleep(1)
 
 
 def live_cmd(stream: str, info: dict, audio: list[str]) -> list[str]:
@@ -1953,11 +2024,41 @@ def live_cmd(stream: str, info: dict, audio: list[str]) -> list[str]:
                           "-frag_duration", "200000", "pipe:1"]
 
 
+def hub_cmd(cam: str, info: dict) -> list[str]:
+    return live_cmd(cam, info, [] if cam in LIVE_NO_AUDIO else audio_args(info))
+
+
+def hub_cams() -> dict[str, dict]:
+    """Camera cần giữ sẵn hình -> mã hoá recorder đang dùng ({} nếu lúc này không đang ghi)."""
+    with auth_db() as c:
+        rows = c.execute("SELECT id, record_enabled FROM cameras").fetchall()
+    return {r["id"]: recorder_info(r["id"]) for r in rows
+            if r["id"] in LIVE_NO_AUDIO or (HUB_ALL and r["record_enabled"])}
+
+
+async def keep_hubs():
+    """Camera thêm / xoá / bật tắt ghi hình thì mở / tắt luồng giữ sẵn theo."""
+    while True:
+        try:
+            want = await run_in_threadpool(hub_cams)
+            for cam in hubs.keys() - want.keys():
+                hub = hubs.pop(cam)
+                hub.task.cancel()
+                hub.drop()
+            for cam, info in want.items():
+                if cam not in hubs:
+                    hubs[cam] = LiveHub(cam)
+                    hubs[cam].task = asyncio.create_task(hubs[cam].run())
+                elif info and hubs[cam].init and not hubs[cam].viewers and hub_cmd(cam, info) != hubs[cam].cmd:
+                    hubs[cam].stale = True  # vd. lúc mở chưa đo được nhịp tiếng
+        except Exception as e:
+            print(f"giữ sẵn hình: {e!r}", flush=True)
+        await asyncio.sleep(15)
+
+
 @app.on_event("startup")
 async def start_hubs():
-    for cam in LIVE_NO_AUDIO:
-        hubs[cam] = LiveHub(cam)
-        hubs[cam].task = asyncio.create_task(hubs[cam].run())
+    app.state.hubs_task = asyncio.create_task(keep_hubs())
 
 
 async def hub_stream(ws: WebSocket, hub: LiveHub):
@@ -2024,7 +2125,7 @@ async def live_stream(ws: WebSocket, cam: str, q: str = ""):
         if not info.get("video"):
             await ws.send_json({"type": "error", "msg": "Không đọc được luồng từ camera (camera offline?)"})
             return
-        cmd = live_cmd(stream, info, [] if cam in LIVE_NO_AUDIO else audio_args(info, LIVE_AUDIO_FOLLOW))
+        cmd = live_cmd(stream, info, [] if cam in LIVE_NO_AUDIO else audio_args(info))
         proc = await asyncio.create_subprocess_exec(*cmd, stdin=asyncio.subprocess.DEVNULL,
                                                     stdout=asyncio.subprocess.PIPE,
                                                     stderr=asyncio.subprocess.DEVNULL)
@@ -2725,6 +2826,93 @@ if local_routes:
 @app.get("/api/health")
 def health():
     return {"ok": True, "time": time.time()}
+
+
+# ---------- ảnh thu nhỏ cho danh sách ----------
+# Ảnh gốc ~200 KB, một trang 60 thẻ là hơn 10 MB: qua 4G / 5G phải chờ lâu. Danh sách dùng bản nhỏ (~15 KB), bấm vào thẻ
+# mới tải ảnh gốc. Bản nhỏ chỉ nằm trong bộ nhớ: ảnh gốc bị xoá thì không còn bản nào sót trên ổ.
+THUMB_W = 512
+THUMB_MB = 48
+thumbs: dict[str, bytes] = {}  # đường dẫn ảnh -> webp, cũ nhất đứng đầu
+thumbs_lock = threading.Lock()
+
+
+def make_thumb(rel: str) -> bytes | None:
+    path = (IMAGES_DIR / rel).resolve()
+    if not path.is_relative_to(IMAGES_DIR.resolve()) or not path.is_file():
+        return None
+    with thumbs_lock:
+        if rel in thumbs:
+            thumbs[rel] = thumbs.pop(rel)
+            return thumbs[rel]
+    im = cv2.imdecode(np.fromfile(path, np.uint8), cv2.IMREAD_REDUCED_COLOR_2)
+    if im is None:
+        return None
+    h, w = im.shape[:2]
+    if w > THUMB_W:
+        im = cv2.resize(im, (THUMB_W, max(1, round(h * THUMB_W / w))), interpolation=cv2.INTER_AREA)
+    data = cv2.imencode(".webp", im, [cv2.IMWRITE_WEBP_QUALITY, 62])[1].tobytes()
+    with thumbs_lock:
+        thumbs[rel] = data
+        while sum(map(len, thumbs.values())) > THUMB_MB * 2**20:
+            thumbs.pop(next(iter(thumbs)))
+    return data
+
+
+@app.get("/images/thumb/{rel:path}")
+def image_thumb(rel: str):
+    data = make_thumb(rel)
+    if data is None:
+        raise HTTPException(404, "Không có ảnh này")
+    return Response(data, media_type="image/webp", headers=IMG_CACHE)
+
+
+IMG_CACHE = {"Cache-Control": "private, max-age=604800, immutable"}  # ảnh chụp không bao giờ đổi nội dung
+
+
+@app.middleware("http")
+async def cache_images(request: Request, call_next):
+    resp = await call_next(request)
+    if request.url.path.startswith("/images/") and resp.status_code in (200, 206, 304):
+        resp.headers["cache-control"] = IMG_CACHE["Cache-Control"]
+    return resp
+
+
+def keep_lists_warm():
+    """Cứ 20 giây đọc lại trang đầu của Cảnh báo / Biển số và làm sẵn ảnh nhỏ: ổ HDD luôn bận ghi video nên dữ liệu
+    không nằm trong bộ nhớ thì lần mở đầu tiên phải chờ."""
+    while True:
+        try:
+            with auth_db() as c:
+                c.execute("SELECT COUNT(*), COUNT(DISTINCT COALESCE(corrected_plate, plate)) FROM sightings").fetchone()
+                c.execute("SELECT COUNT(*) FROM sightings WHERE first_seen >= 0").fetchone()
+                c.execute("SELECT COUNT(*) FROM events WHERE ts >= 0").fetchone()
+                c.execute("SELECT kind, COUNT(*) FROM events GROUP BY kind").fetchall()
+                rels = [r[0] for r in c.execute("SELECT frame_img FROM events ORDER BY ts DESC LIMIT 60")]
+                rels += [r[0] for r in c.execute("SELECT frame_img FROM sightings ORDER BY first_seen DESC LIMIT 60")]
+            for rel in rels:
+                if rel and rel not in thumbs:
+                    make_thumb(rel)
+                    time.sleep(0.02)  # nhường CPU cho nhận diện
+        except Exception as e:
+            print(f"[web] làm nóng danh sách lỗi: {e}", flush=True)
+        time.sleep(20)
+
+
+threading.Thread(target=keep_lists_warm, daemon=True).start()
+
+
+class ClientLog(BaseModel):
+    lines: list[str]
+
+
+@app.post("/api/client-log")
+def client_log(body: ClientLog, request: Request):
+    """Diễn biến phát video trên trình duyệt nhúng (không gỡ lỗi được từ xa): ghi vào nhật ký lpr-web."""
+    who = client_ip(request)
+    for line in body.lines[:40]:
+        print(f"[xem-lai] {who} {re.sub(r'[^ -~]', '?', line)[:200]}", flush=True)
+    return {"ok": True}
 
 
 app.mount("/images", StaticFiles(directory=IMAGES_DIR), name="images")

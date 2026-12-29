@@ -47,6 +47,12 @@ document.documentElement.classList.toggle("tv", TV);
 // trang Xem chỉ phát ô đang chọn, các ô khác hiện ảnh tự làm mới.
 const ONE_VIDEO = /Tizen/i.test(navigator.userAgent);
 
+// Trình duyệt nhúng trong ứng dụng khác trên iPhone (vd mở link từ Telegram): khác Safari ở chỗ không có "Safari/" hoặc
+// ghi số bản iOS thật thay cho "Mobile/15E148". Ở đó trang không được tự phát file video kế tiếp, nên Xem lại
+// nối các phút vào một thẻ video duy nhất (xem openChain).
+const IOS_WEBVIEW = /iPhone|iPod|iPad/.test(navigator.userAgent) && !navigator.standalone &&
+  !(/Safari\//.test(navigator.userAgent) && /Mobile\/15E148/.test(navigator.userAgent));
+
 // Phím mũi tên chuyển ô được chọn theo vị trí trên màn hình (ô gần nhất theo hướng bấm); OK / Enter = bấm.
 const FOCUSABLE = "a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea, [tabindex]:not([tabindex='-1'])";
 let spatialEdge = null;  // trang đang mở xử lý khi bấm mũi tên mà không còn ô nào theo hướng đó (vd sang trang camera kế)
@@ -132,6 +138,7 @@ if (TV) {
 // ---------- helpers ----------
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const img = (rel) => "/images/" + rel.split("/").map(encodeURIComponent).join("/");
+const thumb = (rel) => "/images/thumb/" + rel.split("/").map(encodeURIComponent).join("/");  // bản nhỏ cho danh sách
 const pad = (n) => String(n).padStart(2, "0");
 const fmtTime = (t) => { const d = new Date(t * 1000); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
 const fmtTimeSec = (t) => { const d = new Date(t * 1000); return `${fmtTime(t)}:${pad(d.getSeconds())}`; };
@@ -182,7 +189,29 @@ async function api(path, opts = {}) {
     throw e;
   }
 }
+// vạch chạy trên cùng khi đang chờ máy chủ quá 0,25 giây (các lượt tự làm mới chạy ngầm thì không hiện)
+let busyN = 0, busyTimer = null;
+const busy = (d) => {
+  busyN += d;
+  if (busyN > 0) busyTimer ??= setTimeout(() => document.documentElement.classList.add("loading"), 250);
+  else { clearTimeout(busyTimer); busyTimer = null; document.documentElement.classList.remove("loading"); }
+};
+// Danh sách Cảnh báo / Biển số: nhớ kết quả lần trước để mở lại là thấy ngay, đồng thời lấy bản mới rồi thay vào.
+const seen = new Map();  // đường dẫn -> { at, data }
+const remember = (path, data) => { seen.delete(path); seen.set(path, { at: Date.now(), data }); if (seen.size > 12) seen.delete(seen.keys().next().value); return data; };
+const recall = (path) => { const c = seen.get(path); return c && Date.now() - c.at < 30 * 60000 ? c.data : null; };
+const listUrl = (kind, f = {}, offset = 0) => `/api/${kind}?${new URLSearchParams({ ...f, limit: PAGE_SIZE, offset })}`;
+// khung xương nhấp nháy trong lúc chờ danh sách
+const skeletonCards = (n = TV ? 8 : 12) => `<div class="grid" aria-busy="true" aria-label="Đang tải">${`<div class="card skel"><div class="thumb"></div><div class="body"><i></i><i class="short"></i></div></div>`.repeat(n)}</div>`;
+const spinner = (text = "Đang tải…") => `<div class="empty loading-box"><span class="spin"></span>${text}</div>`;
+
 async function request(path, opts) {
+  const { quiet, ...rest } = opts;
+  if (quiet) return send(path, rest);
+  busy(1);
+  try { return await send(path, rest); } finally { busy(-1); }
+}
+async function send(path, opts) {
   const r = await fetch(path, opts);
   if (r.status === 401) {  // hết phiên đăng nhập: về trang đăng nhập, xong quay lại đúng trang đang xem
     try { sessionStorage.setItem("afterLogin", location.hash); } catch {}
@@ -261,8 +290,11 @@ async function route() {
   window.scrollTo(0, 0);
   $view.dataset.page = path.split("/")[1] || "";  // CSS theo trang (app TV: Biển số / Cảnh báo gọn hơn)
   if (!me) {
+    if (!$view.firstChild) $view.innerHTML = spinner();
+    const cams = cameras.length ? null : api("/api/cameras").catch(() => []);  // hỏi cùng lúc, đỡ một lượt chờ
     me = await api("/api/me");
     applyAccount();
+    if (cams) cameras = await cams;
   }
   const first = Object.keys(me.pages).find(can);  // trang mặc định: Xem (đầu menu), không có quyền thì trang kế tiếp
   if (path === "/" && first) { location.replace(`#/${first === "playback" ? "live" : first}`); return; }
@@ -277,7 +309,7 @@ async function route() {
   // đổi trang mà trang mới tải lâu (mạng chậm, máy chủ bận): đừng để nội dung trang cũ dưới tiêu đề mới
   const oldContent = changed ? $view.firstChild : null;
   const loading = oldContent && setTimeout(() => {
-    if (gen === routeGen && $view.firstChild === oldContent) $view.innerHTML = `<div class="empty">Đang tải…</div>`;
+    if (gen === routeGen && $view.firstChild === oldContent) $view.innerHTML = spinner();
   }, 300);
   if (!cameras.length) cameras = await api("/api/cameras").catch(() => []);
   if (gen !== routeGen) return;
@@ -296,6 +328,21 @@ async function route() {
     if (gen === routeGen) $view.innerHTML = `<div class="empty">Lỗi tải dữ liệu: ${esc(e.message)}</div>`;
   } finally {
     clearTimeout(loading);
+  }
+  if (gen === routeGen) setTimeout(() => { if (gen === routeGen) prefetchLists(path); }, 1500);
+}
+// lấy sẵn trang đầu của Cảnh báo / Biển số lúc rảnh: bấm sang là có ngay
+let prefetched = false;
+async function prefetchLists(path) {
+  if (prefetched || TV || document.hidden || navigator.connection?.saveData) return;
+  prefetched = true;
+  const list = [["events", "/events", { q: "", kind: "", camera: "", date_from: "", date_to: "", sort: "" }],
+    ["sightings", "/detections", { q: "", camera: "", date_from: "", date_to: "", sort: "" }]];
+  for (const [kind, page, f] of list) {
+    if (path === page || !can(page.slice(1))) continue;
+    const url = listUrl(kind, f);
+    if (recall("/api/stats") == null) await request("/api/stats", { quiet: true }).then((d) => remember("/api/stats", d)).catch(() => {});
+    await request(url, { quiet: true }).then((d) => remember(url, d)).catch(() => {});
   }
 }
 window.addEventListener("hashchange", route);
@@ -348,28 +395,36 @@ async function viewDetections() {
   const form = document.getElementById("filters");
   const markFilters = collapsibleFilters(form, ["camera", "date_from", "date_to", "sort"]);
   let offset = Number(p.offset || 0);
-  const load = async () => {
+  let loadN = 0;
+  const load = async (auto = false) => {
     markFilters();
     const f = Object.fromEntries(new FormData(form));
     setParams("#/detections", { ...f, offset: offset || "" });
-    const [stats, data] = await Promise.all([
-      api("/api/stats"),
-      api(`/api/sightings?${new URLSearchParams({ ...f, limit: PAGE_SIZE, offset })}`),
-    ]);
-    renderStats(stats);
-    renderCards(data, offset, (o) => { offset = o; load(); });
+    const n = ++loadN, url = listUrl("sightings", f, offset);
+    const show = (data) => renderCards(data, offset, (o) => { offset = o; load(); });
+    const list = document.getElementById("list");
+    if (!auto) {
+      const old = recall(url);
+      if (old) show(old); else list.innerHTML = skeletonCards();
+      renderStats(recall("/api/stats"));
+    }
+    const stats = api("/api/stats", { quiet: auto }).then((s) => { if (n === loadN) renderStats(remember("/api/stats", s)); });
+    const data = remember(url, await api(url, { quiet: auto }));
+    if (n === loadN) show(data);  // vừa đổi bộ lọc / trang khác: bỏ kết quả cũ
+    await stats;
   };
   form.addEventListener("submit", (e) => { e.preventDefault(); offset = 0; load(); });
   form.sort.onchange = () => { offset = 0; load(); };
   document.getElementById("clear").onclick = () => { form.reset(); form.q.value = ""; form.camera.value = ""; form.date_from.value = ""; form.date_to.value = ""; form.sort.value = ""; offset = 0; load(); };
   const auto = document.getElementById("auto");
-  refreshTimer = setInterval(() => { if (auto.checked && !$modal.open && offset === 0) load(); }, 10000);
+  refreshTimer = setInterval(() => { if (auto.checked && !$modal.open && offset === 0) load(true).catch(() => {}); }, 10000);
   await load();
 }
 
-const fmtNum = (v) => Number(v ?? 0).toLocaleString("vi-VN");
+const fmtNum = (v) => v === "…" ? `<i class="skel-num"></i>` : Number(v ?? 0).toLocaleString("vi-VN");
 
 function renderStats(s) {
+  if (!s) s = { today_sightings: "…", today_plates: "…", total_sightings: "…", total_plates: "…" };
   document.getElementById("stats").innerHTML = [
     ["Lượt xuất hiện hôm nay", s.today_sightings],
     ["Biển số khác nhau hôm nay", s.today_plates],
@@ -381,18 +436,34 @@ function renderStats(s) {
       `<div class="stat stat-sum"><div class="label">${l} · lượt / biển</div><div class="value">${fmtNum(a)} <small>/</small> ${fmtNum(b)}</div></div>`).join("");
 }
 
+// Vẽ lại danh sách mà không đổi gì thì giữ nguyên, có đổi thì chỉ thay thẻ khác: ảnh không nháy, không mất chỗ đang xem
+function patchList(list, html) {
+  if (list.sig === html && list.querySelector(".card[data-key]")) return;
+  const tpl = document.createElement("template");
+  tpl.innerHTML = html;
+  const old = new Map([...list.querySelectorAll(".card[data-key]")].map((el) => [el.dataset.key, el]));
+  for (const el of tpl.content.querySelectorAll(".card[data-key]")) {
+    const o = old.get(el.dataset.key);
+    if (o && o.html === el.innerHTML) el.replaceWith(o);
+    else el.html = el.innerHTML;
+  }
+  list.replaceChildren(...tpl.content.childNodes);
+  list.sig = html;
+}
+
 function renderCards(data, offset, goto) {
   const list = document.getElementById("list");
+  if (!list) return;
   if (!data.items.length) {
     list.innerHTML = `<div class="empty">Chưa có lần nhận diện nào khớp bộ lọc.</div>`;
     return;
   }
-  list.innerHTML = `<div class="grid">${data.items.map(cardHtml).join("")}</div>
+  patchList(list, `<div class="grid">${data.items.map(cardHtml).join("")}</div>
     <div class="pager">
       <button ${offset === 0 ? "disabled" : ""} data-go="${offset - PAGE_SIZE}">‹ Mới hơn</button>
       <span>${offset + 1}–${offset + data.items.length} / ${data.total}${readParams().sort === "count" ? " biển" : ""}</span>
       <button ${offset + PAGE_SIZE >= data.total ? "disabled" : ""} data-go="${offset + PAGE_SIZE}">Cũ hơn ›</button>
-    </div>`;
+    </div>`);
   list.querySelectorAll(".card").forEach((el, i) => (el.onclick = (e) => { if (!e.target.closest("a")) openSighting(data.items[i], () => goto(offset)); }));
   list.querySelectorAll("[data-go]").forEach((b) => (b.onclick = () => { goto(Math.max(0, Number(b.dataset.go))); window.scrollTo(0, 0); }));
 }
@@ -401,9 +472,9 @@ function cardHtml(s) {
   const dur = s.last_seen - s.first_seen;
   const score = s.ocr_score >= 0.9 ? "ok" : s.ocr_score >= 0.8 ? "accent" : "warn";
   const src = readerName(s);
-  return `<div class="card"${TV ? ` tabindex="0"` : ""}>
+  return `<div class="card" data-key="${s.id}"${TV ? ` tabindex="0"` : ""}>
     <div class="thumb">
-      <img class="frame" loading="lazy" src="${img(s.frame_img)}" alt="">
+      <img class="frame" loading="lazy" decoding="async" src="${thumb(s.frame_img)}" alt="">
       <img class="crop" loading="lazy" src="${img(s.plate_img)}" alt="">
     </div>
     <div class="body">
@@ -594,7 +665,7 @@ function renderTimeline(items) {
         ${s.camera_location ? `<div class="loc">${esc(s.camera_location)}</div>` : ""}
         <div class="loc">${s.ai_status === "read" && !s.reader ? "AI-cloud" : `${readerName(s)} ${Math.round(s.ocr_score * 100)}%`} · ${s.reads} lần đọc${s.corrected_plate ? " · đã sửa tay" : ""}</div>
       </div>
-      <img class="frame" loading="lazy" src="${img(s.frame_img)}" data-i="${i}" alt="">
+      <img class="frame" loading="lazy" src="${thumb(s.frame_img)}" data-i="${i}" alt="">
     </div>`;
     const prev = sorted[i + 1]; // lần xuất hiện trước đó (theo thời gian)
     if (prev && dayKey(prev.first_seen) === k) {
@@ -1099,41 +1170,58 @@ async function viewEvents() {
     const q = form.q.value.trim();
     note.hidden = !q;
     if (!q) return;
-    const st = await api("/api/events/search-status").catch(() => ({ pending: 0 }));
+    const st = await api("/api/events/search-status", { quiet: true }).catch(() => ({ pending: 0 }));
     const how = { sim: "giống nhất trước", old: "cũ nhất trước" }[form.sort.value] || "mới nhất trước";
     note.textContent = `Các ảnh giống “${q}” nhất, xếp ${how}. Tìm tốt nhất với màu áo / mũ / xe, nam / nữ, ô tô, chó / mèo; không đọc được chữ.`
       + (st.pending > 50 ? ` Còn ${st.pending.toLocaleString("vi-VN")} ảnh đang được chuẩn bị để tìm.` : "");
   };
-  const load = async () => {
+  let loadN = 0;
+  const load = async (auto = false) => {
     markFilters();
     const f = Object.fromEntries(new FormData(form));
     setParams("#/events", { ...f, offset: offset || "" });
-    const bySim = f.q.trim() && f.sort === "sim", old = f.sort === "old";
-    const [stats, data] = await Promise.all([api("/api/stats"), api(`/api/events?${new URLSearchParams({ ...f, limit: PAGE_SIZE, offset })}`)]);
+    const n = ++loadN, url = listUrl("events", f, offset);
+    let stats = recall("/api/stats"), data = recall(url);
+    if (!auto) {
+      showStats(stats, data);
+      if (data) show(data, f); else document.getElementById("list").innerHTML = skeletonCards();
+    }
+    const s = api("/api/stats", { quiet: auto }).then((v) => { stats = remember("/api/stats", v); if (n === loadN) showStats(stats, data); });
+    const fresh = remember(url, await api(url, { quiet: auto }));
+    if (n !== loadN) return;  // vừa đổi bộ lọc / trang khác: bỏ kết quả cũ
+    data = fresh;
+    show(data, f);
+    showStats(stats, data);
+    await s;
+  };
+  const showStats = (stats, data) => {
     document.getElementById("stats").innerHTML = [
-      ["Vùng hôm nay", stats.today_zone_events],
-      ["Mặt hôm nay", stats.today_face_events],
-      ["Kết quả lọc", data.total],
+      ["Vùng hôm nay", stats ? stats.today_zone_events : "…"],
+      ["Mặt hôm nay", stats ? stats.today_face_events : "…"],
+      ["Kết quả lọc", data ? data.total : "…"],
     ].map(([l, v]) => `<div class="stat"><div class="label">${l}</div><div class="value">${fmtNum(v)}</div></div>`).join("");
+  };
+  const show = (data, f) => {
+    const bySim = f.q.trim() && f.sort === "sim", old = f.sort === "old";
     const list = document.getElementById("list");
     if (!data.items.length) {
       list.innerHTML = `<div class="empty">${f.q.trim() ? "Không tìm thấy cảnh báo nào khớp mô tả." : "Chưa có cảnh báo nào. Vẽ vùng cảnh báo hoặc bật “Khuôn mặt” ở trang Camera."}</div>`;
       return;
     }
-    list.innerHTML = `<div class="grid">${data.items.map(eventCardHtml).join("")}</div>
+    patchList(list, `<div class="grid">${data.items.map(eventCardHtml).join("")}</div>
       <div class="pager">
         <button ${offset === 0 ? "disabled" : ""} data-go="${offset - PAGE_SIZE}">${bySim ? "‹ Giống hơn" : old ? "‹ Cũ hơn" : "‹ Mới hơn"}</button>
         <span>${offset + 1}–${offset + data.items.length} / ${data.total}</span>
         <button ${offset + PAGE_SIZE >= data.total ? "disabled" : ""} data-go="${offset + PAGE_SIZE}">${bySim ? "Kém giống hơn ›" : old ? "Mới hơn ›" : "Cũ hơn ›"}</button>
-      </div>`;
-    list.querySelectorAll(".card").forEach((el, i) => (el.onclick = () => openEvent(data.items[i], load)));
+      </div>`);
+    list.querySelectorAll(".card").forEach((el, i) => (el.onclick = () => openEvent(data.items[i], () => load())));
     list.querySelectorAll("[data-go]").forEach((b) => (b.onclick = () => { offset = Math.max(0, Number(b.dataset.go)); load(); window.scrollTo(0, 0); }));
   };
   form.onsubmit = (e) => { e.preventDefault(); offset = 0; showSearchNote(); load(); };
   const auto = document.getElementById("auto");
   // chỉ tự làm mới khi xem mới nhất trước; đang tìm theo mô tả thì không, để danh sách không nhảy chỗ
   refreshTimer = setInterval(() => {
-    if (auto.checked && !$modal.open && offset === 0 && !form.q.value.trim() && !form.sort.value) load();
+    if (auto.checked && !$modal.open && offset === 0 && !form.q.value.trim() && !form.sort.value) load(true).catch(() => {});
   }, 10000);
   form.sort.onchange = () => form.requestSubmit();
   document.getElementById("clear").onclick = () => {
@@ -1151,9 +1239,9 @@ function eventBadge(e) {
 
 function eventCardHtml(e) {
   const dur = e.last_seen - e.ts;
-  return `<div class="card"${TV ? ` tabindex="0"` : ""}>
+  return `<div class="card" data-key="${e.id}"${TV ? ` tabindex="0"` : ""}>
     <div class="thumb">
-      <img class="frame" loading="lazy" src="${img(e.frame_img)}" alt="">
+      <img class="frame" loading="lazy" decoding="async" src="${thumb(e.frame_img)}" alt="">
       <img class="crop ${e.kind === "face" ? "face" : ""}" loading="lazy" src="${img(e.img)}" alt="">
     </div>
     <div class="body">
@@ -1783,6 +1871,19 @@ async function viewPlayback() {
   let span = 7200, speed = 1, muted = true;
   let segs = [], cur = -1, pendingOffset = null, waitingLive = false, drag = null;
   let swap = null, swapTimer = null;  // đang chuẩn bị chuyển sang thẻ video kia
+  let needTap = false;                // trình duyệt không cho tự phát: chờ người xem chạm vào video
+  // trình duyệt nhúng trên iPhone (từ iOS 17.1): nối các phút vào một thẻ, nguồn video không đổi lần nào
+  let chain = IOS_WEBVIEW && !!window.ManagedMediaSource, M = null;  // M = nguồn đang mở, xem openChain
+  const logs = [];
+  let logTimer = null;
+  const note = (m) => {  // chỉ trình duyệt nhúng: gửi diễn biến về nhật ký máy chủ để dò lỗi
+    if (!IOS_WEBVIEW || logs.length > 60) return;
+    logs.push(`${new Date().toTimeString().slice(0, 8)} ${m} t=${video.currentTime.toFixed(1)} rs=${video.readyState} p=${+video.paused} m=${+video.muted} fs=${+!!video.webkitDisplayingFullscreen}`);
+    logTimer ??= setTimeout(() => {
+      logTimer = null;
+      fetch("/api/client-log", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lines: logs.splice(0) }) }).catch(() => {});
+    }, 3000);
+  };
   let listHour = null;                 // null = lưới các giờ, số = lưới các phút của giờ đó
   let selecting = false;               // admin đang chọn video để xoá
   const picked = new Set();            // tên file đã chọn
@@ -1807,6 +1908,7 @@ async function viewPlayback() {
         <video playsinline muted preload="auto"></video>
         <video class="pb-live-v" playsinline muted></video>
         <div class="pb-clock" id="pb-clock"></div>
+        <div class="pb-wait" id="pb-wait" hidden><span class="spin"></span></div>
         <div class="pb-msg" id="pb-msg"></div>
       </div>
       <div class="pb-controls">
@@ -1853,8 +1955,13 @@ async function viewPlayback() {
   const shown = () => (live ? liveV : video);
   const isToday = () => date === isoDate(new Date());
   const day0 = () => dayStartTs(date);
+  const ongoing = () => Date.now() / 1000 < day0() + 86400 + 150;  // ngày này còn có phút mới (kể cả phút cuối, vừa qua 0 giờ)
   const clampDay = (t) => Math.min(Math.max(t, day0()), day0() + 86399, Date.now() / 1000);
-  const showMsg = (text) => { msg.textContent = text; msg.classList.toggle("show", !!text); };
+  const showMsg = (text) => {
+    msg.textContent = text;
+    msg.classList.toggle("show", !!text);
+    if (text) $("pb-wait").hidden = true;
+  };
   // phút đã chuyển lên S3: máy chủ tải về, giải mã rồi mới phát (chậm hơn vài giây lúc mở)
   const fileUrl = (s) => `/rec/${encodeURIComponent(cam)}/${date}/${s.s3 ? "s3/" : ""}${s.f}`;
   const thumbUrl = (s) => `/rec/${encodeURIComponent(cam)}/${date}/${s.f.slice(0, -4)}.jpg`;
@@ -2030,7 +2137,9 @@ async function viewPlayback() {
     if (cur >= 0 && picked.has(segs[cur].f)) {  // đang phát đúng file sắp xoá: dừng lại trước
       clearTimeout(swapTimer);
       swap = null;
-      for (const v of vids) { v.pause(); v.removeAttribute("src"); v.load(); }
+      for (const v of vids) { v.pause(); v.removeAttribute("src"); v.srcObject = null; delete v.dataset.url; v.load(); }
+      stopChain();
+      M = null;
       cur = -1;
     }
     const r = await api(`/api/recordings/${encodeURIComponent(cam)}/${date}`, { method: "DELETE", body: JSON.stringify({ files }) });
@@ -2045,6 +2154,8 @@ async function viewPlayback() {
 
   async function loadDay() {
     $("pb").classList.toggle("live-only", !recording(cam));
+    if (!segs.length) $("pb-grid").innerHTML = `<span class="pb-card skel"><span class="pb-thumb"></span></span>`.repeat(6);
+    stopChain();
     segs = recording(cam) ? await api(`/api/recordings/${encodeURIComponent(cam)}/${date}`) : [];
     cur = -1;
     listHour = null;
@@ -2066,8 +2177,8 @@ async function viewPlayback() {
       if (i < 0) {
         pos = t;
         video.pause();
-        waitingLive = isToday();
-        showMsg(!segs.length ? "Ngày này không có video" : isToday() ? "Đang chờ đoạn video mới…" : "Không có video sau thời điểm này");
+        waitingLive = ongoing();
+        showMsg(!segs.length ? "Ngày này không có video" : waitingLive ? "Đang chờ đoạn video mới…" : "Không có video sau thời điểm này");
         draw();
         return;
       }
@@ -2077,13 +2188,179 @@ async function viewPlayback() {
     showMsg("");
     pos = t;
     const offset = t - segs[i].t;
-    if (i !== cur || swap) open(i, offset, play);
+    if (chain) openChain(i, offset, play);
+    else if (i !== cur || swap) open(i, offset, play);
     else if (pendingOffset != null) pendingOffset = offset;  // file chưa tải xong phần đầu
     else {
       video.currentTime = offset;
       if (play) playVideo();
     }
     draw();
+  }
+
+  // hết video của ngày cũ: sang luôn ngày kế tiếp
+  async function nextDay() {
+    const from = date;
+    date = shiftDate(date, 1);
+    await loadDay().catch(() => { segs = []; });
+    if (segs.length) return seek(segs[0].t, true);
+    date = from;
+    await loadDay();
+    showMsg("Hết video của ngày này");
+    draw();
+  }
+
+  // ---- nối các phút vào một thẻ video (Media Source) ----
+  // Tua / đổi ngày / đổi camera cũng không đổi nguồn của thẻ: phần mới được đặt tiếp ở phía sau dòng thời gian của thẻ
+  // rồi nhảy tới đó, nên đã phát được một lần thì không lần nào phải xin phép phát lại.
+  function openChain(i, offset, play) {
+    clearTimeout(swapTimer);
+    swap = null;
+    setCur(i);
+    if (!M) {
+      const ms = new window.ManagedMediaSource();
+      M = { ms, sb: null, gen: 0, map: [], at: 0, want: null, from: 0, ctl: null };
+      video.disableRemotePlayback = true;
+      video.dataset.url = "chain";
+      video.srcObject = ms;
+    }
+    const m = M.map.find((x) => x.f === segs[i].f), t = m && m.at + Math.min(offset, m.d - 0.1);
+    if (m && M.want == null && hasTime(t)) video.currentTime = t;
+    else {
+      stopChain();
+      M.map = [];
+      M.at = Math.ceil(M.at) + 100;  // xa hẳn phần cũ
+      M.from = offset;
+      M.want = M.at + offset;
+      setWait(true);
+      note(`open ${segs[i].f} o=${offset.toFixed(1)} play=${+play}`);
+      feedChain(M, segs[i], ++M.gen);
+    }
+    if (play) playVideo();
+  }
+  function setCur(i) {
+    cur = i;
+    markCurrent();
+    $("pb-dl").href = fileUrl(segs[i]);
+    $("pb-dl").download = `${cam}_${date}_${segs[i].f}`;
+  }
+  const hasTime = (t) => {
+    const b = video.buffered;
+    for (let i = 0; i < b.length; i++) if (t >= b.start(i) && t < b.end(i) - 0.1) return true;
+    return false;
+  };
+  function stopChain() {  // ngừng tải phần đang nối (nguồn của thẻ vẫn giữ)
+    if (!M) return;
+    M.gen++;
+    M.ctl?.abort();
+  }
+  const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
+  const sbDone = (sb) => (sb.updating ? new Promise((ok) => sb.addEventListener("updateend", ok, { once: true })) : null);
+  async function feedChain(L, s, gen) {
+    const on = () => M === L && L.gen === gen && document.body.contains(video);
+    const day = date, id = cam;
+    let tries = 0, first = true;
+    if (L.ms.readyState !== "open") await new Promise((ok) => L.ms.addEventListener("sourceopen", ok, { once: true }));
+    while (on()) {
+      try {
+        const ctl = L.ctl = new AbortController();
+        const r = await fetch(`/rec/${encodeURIComponent(id)}/${day}/part/${s.f}?start=${first ? L.from.toFixed(2) : 0}`, { signal: ctl.signal });
+        if (!on()) return;
+        if (r.status === 404) {
+          // phút vừa ghi, máy chủ còn đang hoàn tất file: thử lại vài lần; phút cũ mà hỏng thì bỏ qua
+          note(`404 ${s.f}`);
+          if (++tries < (Date.now() / 1000 - s.t < 200 ? 6 : 1)) { await sleep(2000); continue; }
+        } else if (!r.ok) throw new Error(`http ${r.status}`);
+        else {
+          const mime = r.headers.get("X-Mime");
+          if (!L.sb) { L.sb = L.ms.addSourceBuffer(mime); L.mime = mime; }
+          const sb = L.sb;
+          await sbDone(sb);
+          if (!on()) return;
+          if (first && sb.buffered.length) { sb.abort(); sb.remove(0, Infinity); await sbDone(sb); }
+          else sb.abort();  // bỏ phần dở của lần tải trước
+          if (L.mime !== mime) { sb.changeType(mime); L.mime = mime; }
+          if (!on()) return;
+          const at = L.at;
+          sb.timestampOffset = at;
+          L.map.push({ f: s.f, at, d: +r.headers.get("X-Dur") || s.d });
+          const rd = r.body.getReader();
+          for (;;) {
+            const { done, value } = await rd.read();
+            if (!on()) return;
+            if (done) break;
+            await append(sb, value);
+            if (!on()) return;
+            if (L.want != null && hasTime(L.want)) { video.currentTime = L.want; L.want = null; }
+          }
+          // nối phút sau vào đúng chỗ hình của phút này kết thúc: lỗ hở dù nhỏ cũng làm Safari đứng
+          const b = sb.buffered, m = L.map[L.map.length - 1];
+          L.at = b.length ? Math.min(at + m.d, b.end(b.length - 1)) : at + m.d;
+          m.d = L.at - at;
+          if (L.want != null && b.length) { video.currentTime = Math.max(b.start(b.length - 1), L.at - 0.5); L.want = null; }
+          first = false;
+          tries = 0;
+        }
+      } catch (e) {
+        if (!on()) return;
+        if (L.map[L.map.length - 1]?.f === s.f) L.map.pop();
+        note(`tai ${s.f}: ${e.name} ${e.message}`);
+        if (++tries > 8) return failChain();
+        await sleep(Math.min(8000, 1000 * tries));
+        continue;
+      }
+      // chờ tới lúc cần phút kế; phút kế chưa ghi xong thì hỏi lại danh sách
+      for (;;) {
+        if (!on()) return;
+        const left = L.at - video.currentTime;
+        if (left < 40 * Math.max(1, speed)) {
+          const n = segs.find((x) => x.t > s.t);
+          if (n) { s = n; break; }
+          if (!ongoing()) {
+            if (left < 0.7) { note("het ngay"); nextDay(); return; }
+          } else {
+            if (left < 0.7 && !video.paused) showMsg("Đang chờ đoạn video mới…");
+            // phút kế ghi xong sớm nhất lúc này; hỏi sớm hơn chỉ tốn dữ liệu di động
+            if (left > 5 && Date.now() / 1000 < s.t + 2 * s.d) { await sleep(1000); continue; }
+            await refresh();
+            if (!on()) return;
+            if (!segs.some((x) => x.t > s.t)) await sleep(4000);
+            continue;
+          }
+        }
+        await sleep(500);
+      }
+    }
+  }
+  async function append(sb, data) {
+    for (let i = 0; ; i++) {
+      await sbDone(sb);
+      try { sb.appendBuffer(data); break; } catch (e) {
+        if (e.name !== "QuotaExceededError" || i > 20) throw e;
+        const b = sb.buffered, to = video.currentTime - 10;  // hết chỗ: bỏ phần đã xem, chưa có gì để bỏ thì chờ xem bớt
+        if (b.length && b.start(0) < to) sb.remove(0, to); else await sleep(2000);
+      }
+    }
+    await sbDone(sb);
+  }
+  function failChain() {  // không nối được: quay về cách phát từng file
+    const at = pos;
+    stopChain();
+    M = null;
+    chain = false;
+    cur = -1;
+    video.srcObject = null;
+    delete video.dataset.url;
+    seek(at, true);
+  }
+  // vị trí trong thẻ -> phút nào, giờ nào
+  function followChain() {
+    const t = video.currentTime, m = M.map.find((x) => t >= x.at && t < x.at + x.d);
+    const i = m ? segs.findIndex((s) => s.f === m.f) : -1;
+    if (i < 0) return false;
+    if (i !== cur) { setCur(i); note(`minute ${m.f}`); }
+    pos = segs[i].t + t - m.at;
+    return true;
   }
 
   const load = (v, url) => {
@@ -2094,6 +2371,8 @@ async function viewPlayback() {
   // mở phút i. Phát tiếp sang phút kế (từ giây 0) mà thẻ ẩn đã tải sẵn: phát thẻ ẩn rồi mới hiện nó lên,
   // thẻ cũ giữ khung hình cuối nên không đen màn hình. Tua / chọn phút khác: đổi file ngay trên thẻ đang hiện
   // (iPhone không tải dữ liệu cho thẻ chưa phát nên tua trên thẻ ẩn bị treo).
+  // Trình duyệt trong Telegram / iPhone tiết kiệm pin: thẻ ẩn không tải trước và không được tự phát khi chưa chạm vào
+  // nó, còn thẻ đang hiện thì được: khi đó phát tiếp ngay trên thẻ đang hiện (chớp nhẹ lúc đổi phút nhưng không dừng).
   function open(i, offset, play) {
     cur = i;
     markCurrent();
@@ -2103,7 +2382,7 @@ async function viewPlayback() {
     clearTimeout(swapTimer);
     swap = null;
     const v = spare();
-    if (offset > 0.5 || !play || v.dataset.url !== url || v.error || video.webkitDisplayingFullscreen) {
+    if (offset > 0.5 || !play || v.dataset.url !== url || v.error || v.readyState < 1 || video.webkitDisplayingFullscreen) {
       load(video, url);
       pendingOffset = offset;
       if (video.readyState >= 1) applyPending();
@@ -2112,14 +2391,20 @@ async function viewPlayback() {
     }
     v.muted = muted;
     v.playbackRate = v.defaultPlaybackRate = speed;
-    swap = { v, offset: 0, play, stage: "meta" };
-    if (v.readyState >= 1) swapSeek();
-    // thẻ ẩn không chịu tải / phát: hiện nó lên luôn
-    swapTimer = setTimeout(() => {
-      if (!swap || swap.v !== v) return;
-      playVideo(v);
-      finishSwap();
-    }, 4000);
+    swap = { v, offset: 0, play, stage: "seek" };
+    swapSeek();
+    // thẻ ẩn không chịu phát: phát tiếp trên thẻ đang hiện
+    swapTimer = setTimeout(() => { if (swap && swap.v === v) playOnShown(); }, 4000);
+  }
+  function playOnShown() {
+    const { v, play } = swap;
+    swap = null;
+    clearTimeout(swapTimer);
+    v.pause();
+    pendingOffset = 0;
+    load(video, fileUrl(segs[cur]));
+    if (video.readyState >= 1) applyPending();
+    if (play) playVideo();
   }
   function swapSeek() {
     swap.stage = "seek";
@@ -2156,10 +2441,21 @@ async function viewPlayback() {
   }
   // trình duyệt chặn tự phát có tiếng khi chưa chạm vào trang: khi đó phát không tiếng
   function playVideo(v = video) {
+    if (v === video && v.readyState < 3) setWait(true);
+    const blocked = (e) => {
+      if (v === video) note(`play ${e.name}`);
+      if (e.name !== "NotAllowedError" || v !== video || live) return;
+      // không tự phát được cả khi tắt tiếng: nói rõ, không để màn hình đen. Có máy báo lỗi rồi vẫn phát: chờ xem đã
+      setTimeout(() => {
+        if (!v.paused || v !== video || live || needTap) return;
+        needTap = true;
+        showMsg("▶ Chạm vào đây để xem");
+      }, 400);
+    };
     v.play().catch((e) => {
-      if (e.name !== "NotAllowedError" || v.muted) return;
+      if (e.name !== "NotAllowedError" || v.muted) return blocked(e);
       setMuted(true);
-      v.play().catch(() => {});
+      v.play().catch(blocked);
     });
   }
   function setMuted(m) {
@@ -2169,21 +2465,58 @@ async function viewPlayback() {
   }
   const syncPlayBtn = () => { $("pb-play").textContent = shown().paused ? "▶" : "❚❚"; };
 
+  // hình đang chạy thật thì không để dòng chữ hay vòng xoay nào che
+  let lastT = 0;
+  function moving(v) {
+    if (v !== video) return;
+    const go = !v.paused && v.readyState >= 2 && v.currentTime !== lastT;
+    lastT = v.currentTime;
+    if (!go) return;
+    setWait(false);
+    if (needTap || (M && msg.classList.contains("show") && !waitingLive)) { needTap = false; showMsg(""); }
+  }
+  let waitTimer = null;
+  function setWait(on) {  // vòng xoay khi video phải chờ tải quá 0,4 giây
+    clearTimeout(waitTimer);
+    if (!on) { $("pb-wait").hidden = true; return; }
+    waitTimer = setTimeout(() => {
+      if (document.body.contains(video) && !live && !msg.classList.contains("show") && video.readyState < 3) $("pb-wait").hidden = false;
+    }, 400);
+  }
+  if (IOS_WEBVIEW) {
+    note(`ua ${navigator.userAgent}`);
+    video.addEventListener("pause", () => note("pause"));
+    const onVis = () => {
+      if (!document.body.contains(video)) return document.removeEventListener("visibilitychange", onVis);
+      note(`page ${document.visibilityState}`);
+    };
+    document.addEventListener("visibilitychange", onVis);
+  }
+
   for (const v of vids) {
     v.onloadedmetadata = () => {
       v.playbackRate = speed;
-      if (swap && swap.v === v && swap.stage === "meta") swapSeek();
-      else if (v === video && !swap && pendingOffset != null) applyPending();
+      if (v === video && !swap && pendingOffset != null) applyPending();
     };
     v.onseeked = () => {
       if (!swap || swap.v !== v || swap.stage !== "seek") return;
       if (!swap.play) return finishSwap();
       swap.stage = "play";
       video.pause();
-      playVideo(v);
+      v.play().catch((e) => { if (e.name === "NotAllowedError" && swap && swap.v === v) playOnShown(); });
     };
-    v.onplaying = () => { if (swap && swap.v === v && swap.stage === "play") finishSwap(); };
+    v.onplaying = () => {
+      if (swap && swap.v === v && swap.stage === "play") finishSwap();
+      if (v === video) { note("playing"); moving(v); }
+    };
+    v.onwaiting = () => { if (v === video) { note("waiting"); setWait(true); } };
+    v.oncanplay = () => { if (v === video) setWait(false); };
     v.ontimeupdate = () => {
+      moving(v);
+      if (M) {
+        if (v === video && !drag && !live && cur >= 0 && M.want == null && followChain()) draw();
+        return;
+      }
       // đang chờ / đang kéo / đang chuyển thẻ thì kim không theo video
       if (v !== video || swap || cur < 0 || drag || waitingLive || pendingOffset != null || msg.classList.contains("show")) return;
       pos = segs[cur].t + v.currentTime;
@@ -2192,18 +2525,27 @@ async function viewPlayback() {
     };
     v.onended = () => {
       if (v !== video || swap) return;
+      note("ended");
+      if (M) return;
       if (cur + 1 < segs.length) return seek(segs[cur + 1].t, true);
-      // hết video của ngày; hôm nay thì chờ đoạn mới ghi xong rồi phát tiếp
+      if (!ongoing()) return nextDay();
+      // hôm nay: chờ đoạn mới ghi xong rồi phát tiếp
       pos = segs[cur].t + v.duration;
-      waitingLive = isToday();
-      showMsg(waitingLive ? "Đang chờ đoạn video mới…" : "Hết video của ngày này");
+      waitingLive = true;
+      showMsg("Đang chờ đoạn video mới…");
       draw();
+      refresh();
     };
     v.onplay = v.onpause = () => { if (v === video) syncPlayBtn(); };
     v.onerror = () => {
       if (!v.dataset.url) return;
       if (swap && swap.v === v) finishSwap();
       if (v !== video) return;  // lỗi ở thẻ đang tải sẵn: lúc cần sẽ tải lại
+      if (M) {
+        note(`error ${v.error?.code} ${v.error?.message || ""}`);
+        return failChain();
+      }
+      setWait(false);
       showMsg(segs[cur]?.s3
         ? "Không tải được đoạn video này từ S3. Kiểm tra mạng của máy chủ hoặc phần Lưu trữ S3 ở trang Cài đặt."
         : v.error?.code === 4
@@ -2294,7 +2636,7 @@ async function viewPlayback() {
     requestAnimationFrame(draw);
   };
   $("pb-full").onclick = () => setFull(!isFull());
-  $("pb-screen").onclick = () => { if (isFull()) pb.classList.toggle("bare"); };
+  $("pb-screen").onclick = () => { if (needTap && !live) playVideo(); else if (isFull()) pb.classList.toggle("bare"); };
   const onFsChange = () => {
     if (!document.body.contains(video)) return document.removeEventListener("fullscreenchange", onFsChange);
     if (!document.fullscreenElement && isFull() && !autoFull) setFull(false);  // thoát bằng Esc / nút của máy
@@ -2439,17 +2781,23 @@ async function viewPlayback() {
   window.addEventListener("resize", onResize);
 
   // hôm nay: lấy thêm các đoạn mới ghi (và ảnh mới làm xong); đang chờ ở cuối thì phát tiếp
-  refreshTimer = setInterval(async () => {
-    if (!isToday() || drag) return;
-    const fresh = await api(`/api/recordings/${encodeURIComponent(cam)}/${date}`).catch(() => null);
-    if (!fresh || !isToday()) return;
+  // (đang chờ thì hỏi 4 giây một lần để không phải đợi lâu sau mỗi phút)
+  async function refresh() {
+    if (!ongoing() && waitingLive && !drag) { waitingLive = false; return nextDay(); }
+    if (!ongoing() || drag) return;
+    const day = date, id = cam;
+    const fresh = await api(`/api/recordings/${encodeURIComponent(cam)}/${date}`, { quiet: true }).catch(() => null);
+    if (!fresh || date !== day || cam !== id) return;
     const playingFile = cur >= 0 ? segs[cur].f : null;
     segs = fresh;
     if (playingFile) cur = segs.findIndex((s) => s.f === playingFile);
     if (`${date}|${segs.length}|${segs.filter((s) => s.th).length}` !== listSig) renderList();
-    if (waitingLive) seek(pos, true);
-    else draw();
-  }, 20000);
+    if (!waitingLive) return draw();
+    const next = segs.findIndex((s) => s.t + s.d > pos && (cur < 0 || s.t > segs[cur].t));
+    if (next >= 0) seek(Math.max(pos, segs[next].t), true);
+  }
+  let tick = 0;
+  refreshTimer = setInterval(() => { if (++tick % 5 === 0 || waitingLive) refresh(); }, 4000);
 
   // ---- xem trực tiếp (playLive) ----
   async function startLive() {
@@ -2498,7 +2846,7 @@ async function viewPlayback() {
     syncPlayBtn();
   }
   liveV.onplay = liveV.onpause = () => { if (live) syncPlayBtn(); };
-  leavePage = () => stopLive();  // chuyển trang: ngắt luồng trực tiếp (và micro) ngay
+  leavePage = () => { stopLive(); stopChain(); };  // chuyển trang: ngắt luồng trực tiếp (và micro) ngay
 
   // ---- nói qua loa camera (khi xem trực tiếp camera có loa) ----
   // Bấm 🎙 để bật micro, bấm lần nữa để tắt. Trong lúc nói thì tắt tiếng camera trên web, không thì tiếng từ loa
@@ -2509,7 +2857,7 @@ async function viewPlayback() {
     if (!navigator.mediaDevices?.getUserMedia || !window.WebSocket) return;
     if (!cameras.find((c) => c.id === cam)?.talk_enabled) return;  // chưa bật ở trang Camera
     for (let i = 0; i < 6 && live === L; i++) {
-      const r = await api(`/api/live/${encodeURIComponent(cam)}/talk`).catch(() => null);
+      const r = await api(`/api/live/${encodeURIComponent(cam)}/talk`, { quiet: true }).catch(() => null);
       if (live !== L) return;
       if (r?.ok) { $("pb-talk").hidden = false; return; }
       await new Promise((res) => setTimeout(res, 2500));
@@ -2673,17 +3021,28 @@ function saveSnapshot(v, cam, t = Date.now() / 1000) {
   }
 }
 
+// Mạng di động có lúc treo hẳn lúc bắt tay: WebSocket không báo lỗi, trình duyệt chờ hàng phút. Quá hạn (giây, tăng dần
+// để mạng chậm thật vẫn kịp nối) thì bỏ, nối lại bằng kết nối mới.
+const LIVE_WAIT = [8, 12, 18, 25];
+let liveOpened = 0;  // lúc gần nhất có một WebSocket xem trực tiếp nối được
+
 function playLive(v, cam, opts = {}) {
   const onMsg = opts.onMsg || (() => {});
-  let cur = null, timer = null, stopped = false, tries = 0;
+  let cur = null, timer = null, stopped = false, tries = 0, slow = 0;
   const connect = () => {
     timer = null;
-    cur = playLiveOnce(v, cam, { ...opts, onMsg }, (fatal) => {
+    cur = playLiveOnce(v, cam, { ...opts, onMsg, wait: LIVE_WAIT[Math.min(slow, LIVE_WAIT.length - 1)] }, (fatal, hung) => {
       if (stopped || fatal || timer) return;
       cur.stop();
+      if (hung) {
+        slow++;
+        onMsg("Mạng chậm, đang thử kết nối lại…");
+        timer = setTimeout(connect, 300);
+        return;
+      }
       onMsg("Mất kết nối với camera, đang kết nối lại…");
       timer = setTimeout(connect, Math.min(30, 2 ** tries++) * 1000);
-    }, () => { tries = 0; });
+    }, () => { tries = slow = 0; });
   };
   connect();
   return {
@@ -2696,8 +3055,8 @@ function playLive(v, cam, opts = {}) {
   };
 }
 
-// một lần kết nối; onLost(fatal) khi luồng đứt (fatal: thử lại cũng không xem được), onPlaying khi bắt đầu có hình
-function playLiveOnce(v, cam, { onMsg = () => {}, play, quality = "" }, onLost, onPlaying) {
+// một lần kết nối; onLost(fatal, hung) khi luồng đứt (fatal: thử lại cũng không xem được; hung: quá hạn chờ), onPlaying khi bắt đầu có hình
+function playLiveOnce(v, cam, { onMsg = () => {}, play, quality = "", wait = 25 }, onLost, onPlaying) {
   const MS = window.ManagedMediaSource || window.MediaSource;
   let msg = "";
   const say = (t) => { msg = t; onMsg(t); };
@@ -2735,7 +3094,18 @@ function playLiveOnce(v, cam, { onMsg = () => {}, play, quality = "" }, onLost, 
     if (L.stopped) return;
     const ws = L.ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api/live/${encodeURIComponent(cam)}${quality ? `?q=${quality}` : ""}`);
     ws.binaryType = "arraybuffer";
+    // Trình duyệt nối lần lượt từng WebSocket tới cùng máy chủ: tính giờ từ lúc có ô khác vừa nối xong, để ô còn xếp
+    // hàng không bị ngắt oan. Nối rồi mà không có gì gửi về: máy chủ tự báo lỗi camera sau 25 s, quá nữa là mạng đứt.
+    let t0 = performance.now(), opened = false;
+    L.guard = setInterval(() => {
+      const from = opened ? t0 : Math.max(t0, liveOpened);
+      if (performance.now() - from < (opened ? 30 : wait) * 1000) return;
+      clearInterval(L.guard);
+      onLost(false, true);
+    }, 500);
+    ws.onopen = () => { opened = true; t0 = liveOpened = performance.now(); };
     ws.onmessage = (e) => {
+      clearInterval(L.guard);
       if (L.stopped) return;
       if (typeof e.data !== "string") { L.queue.push(e.data); return feed(); }
       const m = JSON.parse(e.data);
@@ -2749,6 +3119,7 @@ function playLiveOnce(v, cam, { onMsg = () => {}, play, quality = "" }, onLost, 
       L.sb.addEventListener("updateend", feed);
     };
     ws.onclose = (e) => {
+      clearInterval(L.guard);
       L.closed = true;
       if (!L.stopped) onLost(L.fatal || e.code === 4401);  // 4401: hết phiên đăng nhập
     };
@@ -2799,6 +3170,7 @@ function playLiveOnce(v, cam, { onMsg = () => {}, play, quality = "" }, onLost, 
     stop() {
       if (L.stopped) return;
       L.stopped = true;
+      clearInterval(L.guard);
       ac.abort();
       try { L.ws?.close(); } catch {}
       v.pause();

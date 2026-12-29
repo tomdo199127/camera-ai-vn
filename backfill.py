@@ -41,6 +41,7 @@ BF_CHUNK = 600             # mỗi lần phát lại tối đa chừng này giâ
 BF_IDLE = 8                # file phát lại không lớn thêm chừng này giây: camera ngừng gửi (hết thẻ, rớt mạng)
 BF_START_WAIT = 45         # chừng này giây chưa bắt đầu phát lại: camera không phát được (đời cũ, thẻ trống)
 BF_TRIES = 2               # số lần thử một khoảng trước khi bỏ
+BF_CALM = 300              # vừa mất luồng trong chừng này giây: mạng còn chập chờn, chưa bù
 BF_PAUSE = 12 * 3600       # camera hỏng BF_TRIES khoảng liền nhau: nghỉ chừng này giây
 # Quét định kỳ tìm chỗ thiếu mà recorder không báo (máy chủ tắt lâu, file hỏng...). Phát lại thẻ nhớ đôi khi làm đứt
 # luồng đang ghi 15-20 s nên chỉ bù chỗ thiếu đủ dài, mỗi chỗ thử một lần và có giới hạn mỗi ngày.
@@ -217,8 +218,45 @@ def playback_start(name: str) -> int | None:
     return None
 
 
+def card_has_none(name: str, since: float) -> bool:
+    """Camera trả lời thẻ nhớ không có video ở giờ đó (go2rtc chỉ báo 404 cho ffmpeg, lý do nằm trong nhật ký của nó)."""
+    try:
+        lines = go2rtc_log().splitlines()
+    except OSError:
+        return False
+    for line in reversed(lines):
+        try:
+            e = json.loads(line)
+            if e.get("stream") == name and float(e.get("time") or 0) >= since * 1000:
+                return "no recording at this time" in str(e.get("error"))
+        except (ValueError, TypeError, AttributeError):
+            continue
+    return False
+
+
+def go2rtc_log() -> str:
+    with urllib.request.urlopen(f"{GO2RTC_API}/api/log", timeout=5) as r:
+        return r.read().decode(errors="replace")
+
+
+def link_ok(src: str) -> bool:
+    """Đường mạng tới camera có đủ tốt để phát lại thẻ nhớ không. Mạng đang rớt gói mà vẫn thử thì vừa hỏng vừa làm
+    nghẽn thêm luồng đang ghi, lại bị hiểu nhầm là thẻ nhớ hỏng (nghỉ BF_PAUSE)."""
+    m = re.search(r"@(\d+\.\d+\.\d+\.\d+)", src)
+    if not m:
+        return True
+    try:
+        out = subprocess.run(["ping", "-c", "20", "-i", "0.25", "-w", "8", m[1]],
+                             capture_output=True, text=True, timeout=15).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return True  # máy không có lệnh ping: như trước
+    times = sorted(float(t) for t in re.findall(r"time=([\d.]+)", out))
+    return len(times) >= 18 and times[len(times) // 2] < 300
+
+
 class Backfill:
     def __init__(self, recorders: dict, thumbs, audio_args):
+        self.waiting = set()  # camera đang chờ mạng ổn mới bù (chỉ để ghi nhật ký một lần)
         self.recorders = recorders   # {camera: Recorder} của recorder.py (chỉ đọc)
         self.thumbs = thumbs         # Thumbs của recorder.py: thư mục ngày có file mới thì làm ảnh lại
         self.audio_args = audio_args
@@ -330,11 +368,21 @@ class Backfill:
                     self.save_outages(cam, st)
             if todo is None:
                 continue
+            # chờ mạng ổn: lần mất luồng gần nhất đã qua BF_CALM giây và ping tới camera tốt
+            if now - max(o["b"] for o in st["outages"]) < BF_CALM or not link_ok(src):
+                if cam not in self.waiting:
+                    self.waiting.add(cam)
+                    log(cam, "còn video thiếu cần bù nhưng mạng tới camera đang chập chờn, chờ ổn định rồi bù từ thẻ nhớ")
+                continue
+            self.waiting.discard(cam)
             self.busy = cam
             try:
                 result = self.fill(cam, src, r, todo["a"], todo["b"])
             finally:
                 self.busy = ""
+            if result is None and not link_ok(src):
+                log(cam, "mạng tới camera rớt giữa chừng, không tính là thẻ nhớ hỏng, lần sau thử lại")
+                return
             # lấy được một phần rồi hỏng giữa chừng (camera thỉnh thoảng từ chối một lần phát lại): thử lại phần còn
             left = result is not None and bool(find_gaps(cam, todo["a"], todo["b"]))
             # lần này có lấy thêm được video thì thẻ nhớ có đoạn đó, hỏng giữa chừng chỉ là camera từ chối một lần
@@ -447,6 +495,10 @@ class Backfill:
             # không phải lỗi phát lại nên không tính vào số lần hỏng, nếu không cả camera bị nghỉ bù BF_PAUSE
             log(cam, f"thẻ nhớ không có đoạn {datetime.fromtimestamp(a):%H:%M:%S}–{datetime.fromtimestamp(b):%H:%M:%S}"
                      f" (file kế tiếp bắt đầu {datetime.fromtimestamp(start):%H:%M:%S})")
+            shutil.rmtree(work, ignore_errors=True)
+            return 0, b
+        if start is None and card_has_none(name, began):  # như trên: không có trên thẻ, không phải thẻ hỏng
+            log(cam, f"thẻ nhớ không có đoạn {datetime.fromtimestamp(a):%H:%M:%S}–{datetime.fromtimestamp(b):%H:%M:%S}")
             shutil.rmtree(work, ignore_errors=True)
             return 0, b
         if start is None or small:

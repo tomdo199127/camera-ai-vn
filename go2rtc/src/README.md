@@ -7,8 +7,9 @@ Server chạy go2rtc 1.9.14 (commit b5948cf) với thư mục `pkg/xiaomi/miss` 
 - sửa lỗi loa CS2: `cs2/conn.go` WritePacket chép `payload` thay vì `hdr` (go2rtc PR #2406);
 - phát lại: hỏi danh sách file trước để có giờ đầu file chính xác, báo giờ đó qua user_agent `playback=<unix>`,
   nối giờ khung hình qua các file liền nhau (camera đếm lại từ 0 mỗi file).
-- đồng hồ tiếng: phiên trực tiếp bắt đầu `audioTS` từ giờ thật thay vì 0, để khi go2rtc nối lại camera (ffmpeg vẫn nối vào RTSP)
-  giờ tiếng đi tiếp đúng bằng khoảng đứt; bản cũ về 0 làm các file sau mất hẳn tiếng.
+- giờ tiếng: phiên trực tiếp lấy giờ camera gắn trong từng gói tiếng (cùng đồng hồ với hình) thay vì tự đếm số mẫu.
+  Wi-Fi yếu thì camera bỏ bớt gói tiếng: đếm mẫu làm phần còn lại dồn lên trước hình (đo được 6,5 giây). go2rtc nối lại
+  camera thì tiếng và hình vẫn đi tiếp cùng nhau. `recorder.py` (`audio_args`) dựa vào giờ này, phải dùng cùng bản go2rtc này.
 
 Biên dịch (Go ≥ 1.24):
 

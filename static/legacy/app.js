@@ -1,6 +1,6 @@
 (function() {
   "use strict";
-  var FIXES = { "gaps": [["", ".topbar", "24px", "24px"], ["", ".brand", "10px", "10px"], ["", ".topbar nav", "4px", "4px"], ["", ".stats", "12px", "12px"], ["", ".stats.compact", "8px", "8px"], ["", ".toolbar", "8px", "8px"], ["", "label.check", "6px", "6px"], ["", ".grid", "14px", "14px"], ["", ".card .row", "8px", "8px"], ["", ".pager", "12px", "12px"], ["", ".plate-head", "18px", "18px"], ["", ".plate-head .facts", "24px", "24px"], ["", ".daychart", "6px", "12px"], ["", ".legend", "14px", "14px"], ["", ".tl-item", "14px", "14px"], ["", ".cam-grid", "16px", "16px"], ["", ".cam .body", "8px", "8px"], ["", ".cam .body .row", "8px", "8px"], ["", ".cam .status", "6px", "6px"], ["", ".modal-content", "18px", "18px"], ["", ".modal-side", "12px", "12px"], ["", ".kv", "4px", "10px"], ["", ".edit-row", "6px", "6px"], ["", ".actions", "8px", "8px"], ["(max-width: 760px)", ".topbar", "10px", "10px"], ["", ".zone-editor", "18px", "18px"], ["", ".zone-side", "14px", "14px"], ["", ".zone-list", "4px", "4px"], ["", ".zone-item", "8px", "8px"], ["", ".zone-form", "10px", "10px"], ["", ".zone-form > label:not(.check)", "4px", "4px"], ["", ".zone-form fieldset", "6px", "6px"], ["", ".zone-form .row", "6px", "6px"], ["", ".cam .body .row.wrap", "6px", "14px"], ["", ".assign", "6px", "6px"], ["", ".people-grid", "12px", "12px"], ["", ".person", "12px", "12px"], ["", ".face-strip", "10px", "10px"], ["", ".face-tile", "4px", "4px"], ["", ".person-modal", "18px", "18px"], ["", ".steps", "6px", "6px"], ["", ".modes", "10px", "10px"], ["", ".mode-head", "12px", "12px"], ["", ".mode-body", "10px", "10px"], ["", ".mode-body .field", "4px", "4px"], ["", ".mode-body .wrap", "6px", "16px"], ["", ".mode-legend", "2px", "12px"], ["", ".matrix .feat", "4px", "4px"], ["", ".matrix .cell", "2px", "2px"], ["", ".zone-form .field", "4px", "4px"], ["", ".zone-form .wrap", "6px", "16px"], ["", ".visitor-grid", "12px", "12px"], ["", ".visitor .row", "6px", "6px"], ["", ".visit-list", "8px", "8px"], ["", ".visit", "12px", "12px"], ["", ".sugg-actions", "6px", "6px"], ["", ".viewer-bar", "12px", "12px"], ["", ".viewer-stage", "10px", "10px"], ["", ".viewer-stage figure", "8px", "8px"], ["", ".sessions", "8px", "8px"], ["", ".session", "12px", "12px"], ["", ".session-actions", "8px", "8px"], ["(max-width: 760px)", ".topbar", "8px", "8px"], ["(max-width: 760px)", ".toolbar", "6px", "6px"], ["(max-width: 760px)", ".grid", "10px", "10px"], ["(max-width: 760px)", ".card .row", "4px", "8px"], ["(max-width: 760px)", ".stats", "8px", "8px"], ["(max-width: 760px)", ".person-modal", "16px", "16px"], ["(max-width: 760px)", ".tabbar a, .tabbar button", "2px", "2px"], ["(max-width: 760px)", ".modal-content", "14px", "14px"], ["(max-width: 760px)", ".sheet", "2px", "2px"], ["", ".visit-btns", "4px", "4px"], ["", ".head-row", "12px", "12px"], ["", ".cf-fields", "10px", "10px"], ["", ".cf-fields label", "4px", "4px"], ["", ".cam-form details ul", "4px", "4px"], ["", ".cam .body .row.cam-actions", "8px", "8px"], ["", ".pb", "10px", "10px"], ["", ".pb-day", "4px", "4px"], ["", ".pb-cal-grid", "2px", "2px"], ["", ".pb-cal-foot", "8px", "8px"], ["", ".pb-controls", "6px", "6px"], ["", ".pb-list", "8px", "8px"], ["", ".pb-list-head", "6px", "6px"], ["", ".pb-selbar", "6px", "6px"], ["", ".pb-grid", "12px", "10px"], ["", ".pb-card", "4px", "4px"], ["(max-width: 760px)", ".pb-bar", "6px", "6px"], ["(max-width: 760px)", ".pb-controls", "4px", "4px"], ["(max-width: 760px)", ".pb-grid", "10px", "8px"], ["", ".head-actions", "8px", "8px"], ["", ".cam-order", "6px", "6px"], ["", ".cam-order-row", "6px", "6px"], ["", ".live-grid", "14px", "14px"], ["", ".live-tile header", "10px", "10px"], ["(max-width: 760px)", ".live-grid", "10px", "10px"], ["", ".live-grid:-webkit-full-screen", "4px", "4px"], ["", ".live-grid:fullscreen", "4px", "4px"], ["", ".live-pages", "6px", "6px"], ["", "html.app-full .live-grid", "4px", "4px"], ["", 'html.app #view:-webkit-any([data-page="detections"], [data-page="events"]) .grid', "10px", "10px"], ["", 'html.app #view[data-page="detections"] .grid, html.app #view[data-page="events"] .grid', "10px", "10px"], ["", ".ai-missed-cams", "4px", "14px"], ["(max-width: 760px)", ".det-stats", "6px", "6px"], ["(max-width: 760px)", ".det-filters", "6px", "6px"], ["(max-width: 760px)", ".det-filters.open .filters-more", "8px", "8px"], ["(max-width: 760px)", ".det-filters .det-date", "2px", "2px"], ["(max-width: 760px)", ".ev-stats", "6px", "6px"]], "ratios": [["", ".card .thumb", 1.7777777777777777], ["", ".tl-item img.frame", 1.7777777777777777], ["", ".cam .snap", 1.7777777777777777], ["", ".card .thumb img.crop.face, .modal-side .crop.face", 1], ["", ".visitor img", 0.75], ["", ".pb-cal-grid button", 1], ["", ".pb-screen", 1.7777777777777777], ["", ".pb-thumb", 1.7777777777777777], ["", ".pb.immersive .pb-screen", 0], ["", ".live-tile", 1.7777777777777777]] };
+  var FIXES = { "gaps": [["", ".topbar", "24px", "24px"], ["", ".brand", "10px", "10px"], ["", ".topbar nav", "4px", "4px"], ["", ".stats", "12px", "12px"], ["", ".stats.compact", "8px", "8px"], ["", ".toolbar", "8px", "8px"], ["", "label.check", "6px", "6px"], ["", ".grid", "14px", "14px"], ["", ".card .row", "8px", "8px"], ["", ".pager", "12px", "12px"], ["", ".plate-head", "18px", "18px"], ["", ".plate-head .facts", "24px", "24px"], ["", ".daychart", "6px", "12px"], ["", ".legend", "14px", "14px"], ["", ".tl-item", "14px", "14px"], ["", ".cam-grid", "16px", "16px"], ["", ".cam .body", "8px", "8px"], ["", ".cam .body .row", "8px", "8px"], ["", ".cam .status", "6px", "6px"], ["", ".modal-content", "18px", "18px"], ["", ".modal-side", "12px", "12px"], ["", ".kv", "4px", "10px"], ["", ".edit-row", "6px", "6px"], ["", ".actions", "8px", "8px"], ["(max-width: 760px)", ".topbar", "10px", "10px"], ["", ".zone-editor", "18px", "18px"], ["", ".zone-side", "14px", "14px"], ["", ".zone-list", "4px", "4px"], ["", ".zone-item", "8px", "8px"], ["", ".zone-form", "10px", "10px"], ["", ".zone-form > label:not(.check)", "4px", "4px"], ["", ".zone-form fieldset", "6px", "6px"], ["", ".zone-form .row", "6px", "6px"], ["", ".cam .body .row.wrap", "6px", "14px"], ["", ".assign", "6px", "6px"], ["", ".people-grid", "12px", "12px"], ["", ".person", "12px", "12px"], ["", ".face-strip", "10px", "10px"], ["", ".face-tile", "4px", "4px"], ["", ".person-modal", "18px", "18px"], ["", ".steps", "6px", "6px"], ["", ".modes", "10px", "10px"], ["", ".mode-head", "12px", "12px"], ["", ".mode-body", "10px", "10px"], ["", ".mode-body .field", "4px", "4px"], ["", ".mode-body .wrap", "6px", "16px"], ["", ".mode-legend", "2px", "12px"], ["", ".matrix .feat", "4px", "4px"], ["", ".matrix .cell", "2px", "2px"], ["", ".zone-form .field", "4px", "4px"], ["", ".zone-form .wrap", "6px", "16px"], ["", ".visitor-grid", "12px", "12px"], ["", ".visitor .row", "6px", "6px"], ["", ".visit-list", "8px", "8px"], ["", ".visit", "12px", "12px"], ["", ".sugg-actions", "6px", "6px"], ["", ".viewer-bar", "12px", "12px"], ["", ".viewer-stage", "10px", "10px"], ["", ".viewer-stage figure", "8px", "8px"], ["", ".sessions", "8px", "8px"], ["", ".session", "12px", "12px"], ["", ".session-actions", "8px", "8px"], ["(max-width: 760px)", ".topbar", "8px", "8px"], ["(max-width: 760px)", ".toolbar", "6px", "6px"], ["(max-width: 760px)", ".grid", "10px", "10px"], ["(max-width: 760px)", ".card .row", "4px", "8px"], ["(max-width: 760px)", ".stats", "8px", "8px"], ["(max-width: 760px)", ".person-modal", "16px", "16px"], ["(max-width: 760px)", ".tabbar a, .tabbar button", "2px", "2px"], ["(max-width: 760px)", ".modal-content", "14px", "14px"], ["(max-width: 760px)", ".sheet", "2px", "2px"], ["", ".visit-btns", "4px", "4px"], ["", ".head-row", "12px", "12px"], ["", ".cf-fields", "10px", "10px"], ["", ".cf-fields label", "4px", "4px"], ["", ".cam-form details ul", "4px", "4px"], ["", ".cam .body .row.cam-actions", "8px", "8px"], ["", ".pb", "10px", "10px"], ["", ".pb-day", "4px", "4px"], ["", ".pb-cal-grid", "2px", "2px"], ["", ".pb-cal-foot", "8px", "8px"], ["", ".pb-controls", "6px", "6px"], ["", ".pb-list", "8px", "8px"], ["", ".pb-list-head", "6px", "6px"], ["", ".pb-selbar", "6px", "6px"], ["", ".pb-grid", "12px", "10px"], ["", ".pb-card", "4px", "4px"], ["(max-width: 760px)", ".pb-bar", "6px", "6px"], ["(max-width: 760px)", ".pb-controls", "4px", "4px"], ["(max-width: 760px)", ".pb-grid", "10px", "8px"], ["", ".head-actions", "8px", "8px"], ["", ".cam-order", "6px", "6px"], ["", ".cam-order-row", "6px", "6px"], ["", ".live-grid", "14px", "14px"], ["", ".live-tile header", "10px", "10px"], ["(max-width: 760px)", ".live-grid", "10px", "10px"], ["", ".live-grid:-webkit-full-screen", "4px", "4px"], ["", ".live-grid:fullscreen", "4px", "4px"], ["", ".live-pages", "6px", "6px"], ["", "html.app-full .live-grid", "4px", "4px"], ["", 'html.app #view:-webkit-any([data-page="detections"], [data-page="events"]) .grid', "10px", "10px"], ["", 'html.app #view[data-page="detections"] .grid, html.app #view[data-page="events"] .grid', "10px", "10px"], ["", ".ai-missed-cams", "4px", "14px"], ["(max-width: 760px)", ".det-stats", "6px", "6px"], ["(max-width: 760px)", ".det-filters", "6px", "6px"], ["(max-width: 760px)", ".det-filters.open .filters-more", "8px", "8px"], ["(max-width: 760px)", ".det-filters .det-date", "2px", "2px"], ["(max-width: 760px)", ".ev-stats", "6px", "6px"], ["", ".loading-box", "12px", "12px"]], "ratios": [["", ".card .thumb", 1.7777777777777777], ["", ".tl-item img.frame", 1.7777777777777777], ["", ".cam .snap", 1.7777777777777777], ["", ".card .thumb img.crop.face, .modal-side .crop.face", 1], ["", ".visitor img", 0.75], ["", ".pb-cal-grid button", 1], ["", ".pb-screen", 1.7777777777777777], ["", ".pb-thumb", 1.7777777777777777], ["", ".pb.immersive .pb-screen", 0], ["", ".live-tile", 1.7777777777777777]] };
   if (!Object.fromEntries) {
     Object.fromEntries = function(it) {
       var o = {};
@@ -286,6 +286,7 @@ const TV = APP || (() => {
 })();
 document.documentElement.classList.toggle("tv", TV);
 const ONE_VIDEO = /Tizen/i.test(navigator.userAgent);
+const IOS_WEBVIEW = /iPhone|iPod|iPad/.test(navigator.userAgent) && !navigator.standalone && !(/Safari\//.test(navigator.userAgent) && /Mobile\/15E148/.test(navigator.userAgent));
 const FOCUSABLE = "a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea, [tabindex]:not([tabindex='-1'])";
 let spatialEdge = null;
 function spatialMove(dir) {
@@ -383,6 +384,7 @@ if (TV) {
 }
 const esc = (s) => String(s != null ? s : "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const img = (rel) => "/images/" + rel.split("/").map(encodeURIComponent).join("/");
+const thumb = (rel) => "/images/thumb/" + rel.split("/").map(encodeURIComponent).join("/");
 const pad = (n) => String(n).padStart(2, "0");
 const fmtTime = (t) => {
   const d = new Date(t * 1e3);
@@ -444,7 +446,41 @@ async function api(path, opts = {}) {
     throw e;
   }
 }
+let busyN = 0, busyTimer = null;
+const busy = (d) => {
+  busyN += d;
+  if (busyN > 0) busyTimer != null ? busyTimer : busyTimer = setTimeout(() => document.documentElement.classList.add("loading"), 250);
+  else {
+    clearTimeout(busyTimer);
+    busyTimer = null;
+    document.documentElement.classList.remove("loading");
+  }
+};
+const seen = /* @__PURE__ */ new Map();
+const remember = (path, data) => {
+  seen.delete(path);
+  seen.set(path, { at: Date.now(), data });
+  if (seen.size > 12) seen.delete(seen.keys().next().value);
+  return data;
+};
+const recall = (path) => {
+  const c = seen.get(path);
+  return c && Date.now() - c.at < 30 * 6e4 ? c.data : null;
+};
+const listUrl = (kind, f = {}, offset = 0) => `/api/${kind}?${new URLSearchParams({ ...f, limit: PAGE_SIZE, offset })}`;
+const skeletonCards = (n = TV ? 8 : 12) => `<div class="grid" aria-busy="true" aria-label="\u0110ang t\u1EA3i">${`<div class="card skel"><div class="thumb"></div><div class="body"><i></i><i class="short"></i></div></div>`.repeat(n)}</div>`;
+const spinner = (text = "\u0110ang t\u1EA3i\u2026") => `<div class="empty loading-box"><span class="spin"></span>${text}</div>`;
 async function request(path, opts) {
+  const { quiet, ...rest } = opts;
+  if (quiet) return send(path, rest);
+  busy(1);
+  try {
+    return await send(path, rest);
+  } finally {
+    busy(-1);
+  }
+}
+async function send(path, opts) {
   const r = await fetch(path, opts);
   if (r.status === 401) {
     try {
@@ -525,8 +561,11 @@ async function route() {
   window.scrollTo(0, 0);
   $view.dataset.page = path.split("/")[1] || "";
   if (!me) {
+    if (!$view.firstChild) $view.innerHTML = spinner();
+    const cams = cameras.length ? null : api("/api/cameras").catch(() => []);
     me = await api("/api/me");
     applyAccount();
+    if (cams) cameras = await cams;
   }
   const first = Object.keys(me.pages).find(can);
   if (path === "/" && first) {
@@ -548,7 +587,7 @@ async function route() {
   }
   const oldContent = changed ? $view.firstChild : null;
   const loading = oldContent && setTimeout(() => {
-    if (gen === routeGen && $view.firstChild === oldContent) $view.innerHTML = `<div class="empty">\u0110ang t\u1EA3i\u2026</div>`;
+    if (gen === routeGen && $view.firstChild === oldContent) $view.innerHTML = spinner();
   }, 300);
   if (!cameras.length) cameras = await api("/api/cameras").catch(() => []);
   if (gen !== routeGen) return;
@@ -567,6 +606,27 @@ async function route() {
     if (gen === routeGen) $view.innerHTML = `<div class="empty">L\u1ED7i t\u1EA3i d\u1EEF li\u1EC7u: ${esc(e.message)}</div>`;
   } finally {
     clearTimeout(loading);
+  }
+  if (gen === routeGen) setTimeout(() => {
+    if (gen === routeGen) prefetchLists(path);
+  }, 1500);
+}
+let prefetched = false;
+async function prefetchLists(path) {
+  var _a;
+  if (prefetched || TV || document.hidden || ((_a = navigator.connection) == null ? void 0 : _a.saveData)) return;
+  prefetched = true;
+  const list = [
+    ["events", "/events", { q: "", kind: "", camera: "", date_from: "", date_to: "", sort: "" }],
+    ["sightings", "/detections", { q: "", camera: "", date_from: "", date_to: "", sort: "" }]
+  ];
+  for (const [kind, page, f] of list) {
+    if (path === page || !can(page.slice(1))) continue;
+    const url = listUrl(kind, f);
+    if (recall("/api/stats") == null) await request("/api/stats", { quiet: true }).then((d) => remember("/api/stats", d)).catch(() => {
+    });
+    await request(url, { quiet: true }).then((d) => remember(url, d)).catch(() => {
+    });
   }
 }
 window.addEventListener("hashchange", route);
@@ -612,19 +672,29 @@ async function viewDetections() {
   const form = document.getElementById("filters");
   const markFilters = collapsibleFilters(form, ["camera", "date_from", "date_to", "sort"]);
   let offset = Number(p.offset || 0);
-  const load = async () => {
+  let loadN = 0;
+  const load = async (auto2 = false) => {
     markFilters();
     const f = Object.fromEntries(new FormData(form));
     setParams("#/detections", { ...f, offset: offset || "" });
-    const [stats, data] = await Promise.all([
-      api("/api/stats"),
-      api(`/api/sightings?${new URLSearchParams({ ...f, limit: PAGE_SIZE, offset })}`)
-    ]);
-    renderStats(stats);
-    renderCards(data, offset, (o) => {
+    const n = ++loadN, url = listUrl("sightings", f, offset);
+    const show = (data2) => renderCards(data2, offset, (o) => {
       offset = o;
       load();
     });
+    const list = document.getElementById("list");
+    if (!auto2) {
+      const old = recall(url);
+      if (old) show(old);
+      else list.innerHTML = skeletonCards();
+      renderStats(recall("/api/stats"));
+    }
+    const stats = api("/api/stats", { quiet: auto2 }).then((s) => {
+      if (n === loadN) renderStats(remember("/api/stats", s));
+    });
+    const data = remember(url, await api(url, { quiet: auto2 }));
+    if (n === loadN) show(data);
+    await stats;
   };
   form.addEventListener("submit", (e) => {
     e.preventDefault();
@@ -647,12 +717,14 @@ async function viewDetections() {
   };
   const auto = document.getElementById("auto");
   refreshTimer = setInterval(() => {
-    if (auto.checked && !$modal.open && offset === 0) load();
+    if (auto.checked && !$modal.open && offset === 0) load(true).catch(() => {
+    });
   }, 1e4);
   await load();
 }
-const fmtNum = (v) => Number(v != null ? v : 0).toLocaleString("vi-VN");
+const fmtNum = (v) => v === "\u2026" ? `<i class="skel-num"></i>` : Number(v != null ? v : 0).toLocaleString("vi-VN");
 function renderStats(s) {
+  if (!s) s = { today_sightings: "\u2026", today_plates: "\u2026", total_sightings: "\u2026", total_plates: "\u2026" };
   document.getElementById("stats").innerHTML = [
     ["L\u01B0\u1EE3t xu\u1EA5t hi\u1EC7n h\xF4m nay", s.today_sightings],
     ["Bi\u1EC3n s\u1ED1 kh\xE1c nhau h\xF4m nay", s.today_plates],
@@ -660,18 +732,32 @@ function renderStats(s) {
     ["T\u1ED5ng bi\u1EC3n s\u1ED1", s.total_plates]
   ].map(([l, v]) => `<div class="stat"><div class="label">${l}</div><div class="value">${fmtNum(v)}</div></div>`).join("") + [["H\xF4m nay", s.today_sightings, s.today_plates], ["\u0110\xE3 l\u01B0u", s.total_sightings, s.total_plates]].map(([l, a, b]) => `<div class="stat stat-sum"><div class="label">${l} \xB7 l\u01B0\u1EE3t / bi\u1EC3n</div><div class="value">${fmtNum(a)} <small>/</small> ${fmtNum(b)}</div></div>`).join("");
 }
+function patchList(list, html) {
+  if (list.sig === html && list.querySelector(".card[data-key]")) return;
+  const tpl = document.createElement("template");
+  tpl.innerHTML = html;
+  const old = new Map([...list.querySelectorAll(".card[data-key]")].map((el) => [el.dataset.key, el]));
+  for (const el of tpl.content.querySelectorAll(".card[data-key]")) {
+    const o = old.get(el.dataset.key);
+    if (o && o.html === el.innerHTML) el.replaceWith(o);
+    else el.html = el.innerHTML;
+  }
+  list.replaceChildren(...tpl.content.childNodes);
+  list.sig = html;
+}
 function renderCards(data, offset, goto) {
   const list = document.getElementById("list");
+  if (!list) return;
   if (!data.items.length) {
     list.innerHTML = `<div class="empty">Ch\u01B0a c\xF3 l\u1EA7n nh\u1EADn di\u1EC7n n\xE0o kh\u1EDBp b\u1ED9 l\u1ECDc.</div>`;
     return;
   }
-  list.innerHTML = `<div class="grid">${data.items.map(cardHtml).join("")}</div>
+  patchList(list, `<div class="grid">${data.items.map(cardHtml).join("")}</div>
     <div class="pager">
       <button ${offset === 0 ? "disabled" : ""} data-go="${offset - PAGE_SIZE}">\u2039 M\u1EDBi h\u01A1n</button>
       <span>${offset + 1}\u2013${offset + data.items.length} / ${data.total}${readParams().sort === "count" ? " bi\u1EC3n" : ""}</span>
       <button ${offset + PAGE_SIZE >= data.total ? "disabled" : ""} data-go="${offset + PAGE_SIZE}">C\u0169 h\u01A1n \u203A</button>
-    </div>`;
+    </div>`);
   list.querySelectorAll(".card").forEach((el, i) => el.onclick = (e) => {
     if (!e.target.closest("a")) openSighting(data.items[i], () => goto(offset));
   });
@@ -684,9 +770,9 @@ function cardHtml(s) {
   const dur = s.last_seen - s.first_seen;
   const score = s.ocr_score >= 0.9 ? "ok" : s.ocr_score >= 0.8 ? "accent" : "warn";
   const src = readerName(s);
-  return `<div class="card"${TV ? ` tabindex="0"` : ""}>
+  return `<div class="card" data-key="${s.id}"${TV ? ` tabindex="0"` : ""}>
     <div class="thumb">
-      <img class="frame" loading="lazy" src="${img(s.frame_img)}" alt="">
+      <img class="frame" loading="lazy" decoding="async" src="${thumb(s.frame_img)}" alt="">
       <img class="crop" loading="lazy" src="${img(s.plate_img)}" alt="">
     </div>
     <div class="body">
@@ -868,7 +954,7 @@ function renderTimeline(items) {
         ${s.camera_location ? `<div class="loc">${esc(s.camera_location)}</div>` : ""}
         <div class="loc">${s.ai_status === "read" && !s.reader ? "AI-cloud" : `${readerName(s)} ${Math.round(s.ocr_score * 100)}%`} \xB7 ${s.reads} l\u1EA7n \u0111\u1ECDc${s.corrected_plate ? " \xB7 \u0111\xE3 s\u1EEDa tay" : ""}</div>
       </div>
-      <img class="frame" loading="lazy" src="${img(s.frame_img)}" data-i="${i}" alt="">
+      <img class="frame" loading="lazy" src="${thumb(s.frame_img)}" data-i="${i}" alt="">
     </div>`;
     const prev = sorted[i + 1];
     if (prev && dayKey(prev.first_seen) === k) {
@@ -1186,7 +1272,7 @@ function openCameraForm(cam) {
     document.getElementById("cf-preview").textContent = cameraSource(f, true) || "\u2014";
   });
   update();
-  const busy = (on, text = "") => {
+  const busy2 = (on, text = "") => {
     f.querySelectorAll("button").forEach((b) => {
       if (b.id !== "cf-close") b.disabled = on;
     });
@@ -1194,7 +1280,7 @@ function openCameraForm(cam) {
     msg.textContent = text;
   };
   const fail = (e) => {
-    busy(false);
+    busy2(false);
     msg.className = "cf-msg err";
     msg.textContent = e.message;
   };
@@ -1205,11 +1291,11 @@ function openCameraForm(cam) {
   };
   document.getElementById("cf-test").onclick = async () => {
     try {
-      busy(true, "\u0110ang k\u1EBFt n\u1ED1i camera\u2026 (c\xF3 th\u1EC3 m\u1EA5t t\u1EDBi 20 gi\xE2y)");
+      busy2(true, "\u0110ang k\u1EBFt n\u1ED1i camera\u2026 (c\xF3 th\u1EC3 m\u1EA5t t\u1EDBi 20 gi\xE2y)");
       const url = await fetchImage("/api/cameras/test", { source: source() });
       snap.hidden = false;
       snap.innerHTML = `<img src="${url}" alt="\u1EA2nh th\u1EED t\u1EEB camera">`;
-      busy(false, "K\u1EBFt n\u1ED1i \u0111\u01B0\u1EE3c, h\xECnh \u1EDF tr\xEAn. B\u1EA5m \u201C" + (edit ? "L\u01B0u link m\u1EDBi" : "Th\xEAm camera") + "\u201D \u0111\u1EC3 l\u01B0u.");
+      busy2(false, "K\u1EBFt n\u1ED1i \u0111\u01B0\u1EE3c, h\xECnh \u1EDF tr\xEAn. B\u1EA5m \u201C" + (edit ? "L\u01B0u link m\u1EDBi" : "Th\xEAm camera") + "\u201D \u0111\u1EC3 l\u01B0u.");
       msg.className = "cf-msg ok";
     } catch (e) {
       fail(e);
@@ -1218,7 +1304,7 @@ function openCameraForm(cam) {
   f.onsubmit = async (e) => {
     e.preventDefault();
     try {
-      busy(true, "\u0110ang k\u1EBFt n\u1ED1i camera v\xE0 l\u01B0u\u2026");
+      busy2(true, "\u0110ang k\u1EBFt n\u1ED1i camera v\xE0 l\u01B0u\u2026");
       if (edit) {
         await api(`/api/cameras/${encodeURIComponent(cam.id)}/source`, { method: "PUT", body: JSON.stringify({ source: source() }) });
         toast("\u0110\xE3 \u0111\u1ED5i link camera");
@@ -1447,33 +1533,54 @@ async function viewEvents() {
     const q = form.q.value.trim();
     note.hidden = !q;
     if (!q) return;
-    const st = await api("/api/events/search-status").catch(() => ({ pending: 0 }));
+    const st = await api("/api/events/search-status", { quiet: true }).catch(() => ({ pending: 0 }));
     const how = { sim: "gi\u1ED1ng nh\u1EA5t tr\u01B0\u1EDBc", old: "c\u0169 nh\u1EA5t tr\u01B0\u1EDBc" }[form.sort.value] || "m\u1EDBi nh\u1EA5t tr\u01B0\u1EDBc";
     note.textContent = `C\xE1c \u1EA3nh gi\u1ED1ng \u201C${q}\u201D nh\u1EA5t, x\u1EBFp ${how}. T\xECm t\u1ED1t nh\u1EA5t v\u1EDBi m\xE0u \xE1o / m\u0169 / xe, nam / n\u1EEF, \xF4 t\xF4, ch\xF3 / m\xE8o; kh\xF4ng \u0111\u1ECDc \u0111\u01B0\u1EE3c ch\u1EEF.` + (st.pending > 50 ? ` C\xF2n ${st.pending.toLocaleString("vi-VN")} \u1EA3nh \u0111ang \u0111\u01B0\u1EE3c chu\u1EA9n b\u1ECB \u0111\u1EC3 t\xECm.` : "");
   };
-  const load = async () => {
+  let loadN = 0;
+  const load = async (auto2 = false) => {
     markFilters();
     const f = Object.fromEntries(new FormData(form));
     setParams("#/events", { ...f, offset: offset || "" });
-    const bySim = f.q.trim() && f.sort === "sim", old = f.sort === "old";
-    const [stats, data] = await Promise.all([api("/api/stats"), api(`/api/events?${new URLSearchParams({ ...f, limit: PAGE_SIZE, offset })}`)]);
+    const n = ++loadN, url = listUrl("events", f, offset);
+    let stats = recall("/api/stats"), data = recall(url);
+    if (!auto2) {
+      showStats(stats, data);
+      if (data) show(data, f);
+      else document.getElementById("list").innerHTML = skeletonCards();
+    }
+    const s = api("/api/stats", { quiet: auto2 }).then((v) => {
+      stats = remember("/api/stats", v);
+      if (n === loadN) showStats(stats, data);
+    });
+    const fresh = remember(url, await api(url, { quiet: auto2 }));
+    if (n !== loadN) return;
+    data = fresh;
+    show(data, f);
+    showStats(stats, data);
+    await s;
+  };
+  const showStats = (stats, data) => {
     document.getElementById("stats").innerHTML = [
-      ["V\xF9ng h\xF4m nay", stats.today_zone_events],
-      ["M\u1EB7t h\xF4m nay", stats.today_face_events],
-      ["K\u1EBFt qu\u1EA3 l\u1ECDc", data.total]
+      ["V\xF9ng h\xF4m nay", stats ? stats.today_zone_events : "\u2026"],
+      ["M\u1EB7t h\xF4m nay", stats ? stats.today_face_events : "\u2026"],
+      ["K\u1EBFt qu\u1EA3 l\u1ECDc", data ? data.total : "\u2026"]
     ].map(([l, v]) => `<div class="stat"><div class="label">${l}</div><div class="value">${fmtNum(v)}</div></div>`).join("");
+  };
+  const show = (data, f) => {
+    const bySim = f.q.trim() && f.sort === "sim", old = f.sort === "old";
     const list = document.getElementById("list");
     if (!data.items.length) {
       list.innerHTML = `<div class="empty">${f.q.trim() ? "Kh\xF4ng t\xECm th\u1EA5y c\u1EA3nh b\xE1o n\xE0o kh\u1EDBp m\xF4 t\u1EA3." : "Ch\u01B0a c\xF3 c\u1EA3nh b\xE1o n\xE0o. V\u1EBD v\xF9ng c\u1EA3nh b\xE1o ho\u1EB7c b\u1EADt \u201CKhu\xF4n m\u1EB7t\u201D \u1EDF trang Camera."}</div>`;
       return;
     }
-    list.innerHTML = `<div class="grid">${data.items.map(eventCardHtml).join("")}</div>
+    patchList(list, `<div class="grid">${data.items.map(eventCardHtml).join("")}</div>
       <div class="pager">
         <button ${offset === 0 ? "disabled" : ""} data-go="${offset - PAGE_SIZE}">${bySim ? "\u2039 Gi\u1ED1ng h\u01A1n" : old ? "\u2039 C\u0169 h\u01A1n" : "\u2039 M\u1EDBi h\u01A1n"}</button>
         <span>${offset + 1}\u2013${offset + data.items.length} / ${data.total}</span>
         <button ${offset + PAGE_SIZE >= data.total ? "disabled" : ""} data-go="${offset + PAGE_SIZE}">${bySim ? "K\xE9m gi\u1ED1ng h\u01A1n \u203A" : old ? "M\u1EDBi h\u01A1n \u203A" : "C\u0169 h\u01A1n \u203A"}</button>
-      </div>`;
-    list.querySelectorAll(".card").forEach((el, i) => el.onclick = () => openEvent(data.items[i], load));
+      </div>`);
+    list.querySelectorAll(".card").forEach((el, i) => el.onclick = () => openEvent(data.items[i], () => load()));
     list.querySelectorAll("[data-go]").forEach((b) => b.onclick = () => {
       offset = Math.max(0, Number(b.dataset.go));
       load();
@@ -1488,7 +1595,8 @@ async function viewEvents() {
   };
   const auto = document.getElementById("auto");
   refreshTimer = setInterval(() => {
-    if (auto.checked && !$modal.open && offset === 0 && !form.q.value.trim() && !form.sort.value) load();
+    if (auto.checked && !$modal.open && offset === 0 && !form.q.value.trim() && !form.sort.value) load(true).catch(() => {
+    });
   }, 1e4);
   form.sort.onchange = () => form.requestSubmit();
   document.getElementById("clear").onclick = () => {
@@ -1504,9 +1612,9 @@ function eventBadge(e) {
 }
 function eventCardHtml(e) {
   const dur = e.last_seen - e.ts;
-  return `<div class="card"${TV ? ` tabindex="0"` : ""}>
+  return `<div class="card" data-key="${e.id}"${TV ? ` tabindex="0"` : ""}>
     <div class="thumb">
-      <img class="frame" loading="lazy" src="${img(e.frame_img)}" alt="">
+      <img class="frame" loading="lazy" decoding="async" src="${thumb(e.frame_img)}" alt="">
       <img class="crop ${e.kind === "face" ? "face" : ""}" loading="lazy" src="${img(e.img)}" alt="">
     </div>
     <div class="body">
@@ -2166,6 +2274,19 @@ async function viewPlayback() {
   let span = 7200, speed = 1, muted = true;
   let segs = [], cur = -1, pendingOffset = null, waitingLive = false, drag = null;
   let swap = null, swapTimer = null;
+  let needTap = false;
+  let chain = IOS_WEBVIEW && !!window.ManagedMediaSource, M = null;
+  const logs = [];
+  let logTimer = null;
+  const note = (m) => {
+    if (!IOS_WEBVIEW || logs.length > 60) return;
+    logs.push(`${(/* @__PURE__ */ new Date()).toTimeString().slice(0, 8)} ${m} t=${video.currentTime.toFixed(1)} rs=${video.readyState} p=${+video.paused} m=${+video.muted} fs=${+!!video.webkitDisplayingFullscreen}`);
+    logTimer != null ? logTimer : logTimer = setTimeout(() => {
+      logTimer = null;
+      fetch("/api/client-log", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lines: logs.splice(0) }) }).catch(() => {
+      });
+    }, 3e3);
+  };
   let listHour = null;
   let selecting = false;
   const picked = /* @__PURE__ */ new Set();
@@ -2189,6 +2310,7 @@ async function viewPlayback() {
         <video playsinline muted preload="auto"></video>
         <video class="pb-live-v" playsinline muted></video>
         <div class="pb-clock" id="pb-clock"></div>
+        <div class="pb-wait" id="pb-wait" hidden><span class="spin"></span></div>
         <div class="pb-msg" id="pb-msg"></div>
       </div>
       <div class="pb-controls">
@@ -2232,10 +2354,12 @@ async function viewPlayback() {
   const shown = () => live ? liveV : video;
   const isToday = () => date === isoDate(/* @__PURE__ */ new Date());
   const day0 = () => dayStartTs(date);
+  const ongoing = () => Date.now() / 1e3 < day0() + 86400 + 150;
   const clampDay = (t) => Math.min(Math.max(t, day0()), day0() + 86399, Date.now() / 1e3);
   const showMsg = (text) => {
     msg.textContent = text;
     msg.classList.toggle("show", !!text);
+    if (text) $("pb-wait").hidden = true;
   };
   const fileUrl = (s) => `/rec/${encodeURIComponent(cam)}/${date}/${s.s3 ? "s3/" : ""}${s.f}`;
   const thumbUrl = (s) => `/rec/${encodeURIComponent(cam)}/${date}/${s.f.slice(0, -4)}.jpg`;
@@ -2338,13 +2462,13 @@ async function viewPlayback() {
           var _a2, _b;
           return ((_a2 = segs[b].m) != null ? _a2 : -1) > ((_b = segs[a].m) != null ? _b : -1) ? b : a;
         }, (_a = withImg[0]) != null ? _a : idx[0]);
-        const busy = idx.filter((i) => motionLevel(segs[i].m) >= 2).length;
+        const busy2 = idx.filter((i) => motionLevel(segs[i].m) >= 2).length;
         const n = selecting ? idx.filter((i) => picked.has(segs[i].f)).length : 0;
         const check = selecting ? `<span class="pb-check ${n === idx.length ? "on" : n ? "some" : ""}" data-check
           title="Ch\u1ECDn / b\u1ECF ch\u1ECDn c\u1EA3 gi\u1EDD">${n && n < idx.length ? n : "\u2713"}</span>` : "";
         const onS3 = idx.some((i) => segs[i].s3);
         return `<button type="button" class="pb-card${n === idx.length && selecting ? " picked" : ""}" data-hour="${h}">${thumbHtml(segs[rep], 0, onS3)}${check}
-          ${busy ? `<span class="pb-busy" title="S\u1ED1 ph\xFAt c\xF3 nhi\u1EC1u thay \u0111\u1ED5i">${busy} ph\xFAt</span>` : ""}
+          ${busy2 ? `<span class="pb-busy" title="S\u1ED1 ph\xFAt c\xF3 nhi\u1EC1u thay \u0111\u1ED5i">${busy2} ph\xFAt</span>` : ""}
           <span class="pb-card-label">${pad(h)}:00</span></button>`;
       }));
     } else {
@@ -2425,8 +2549,12 @@ async function viewPlayback() {
       for (const v of vids) {
         v.pause();
         v.removeAttribute("src");
+        v.srcObject = null;
+        delete v.dataset.url;
         v.load();
       }
+      stopChain();
+      M = null;
       cur = -1;
     }
     const r = await api(`/api/recordings/${encodeURIComponent(cam)}/${date}`, { method: "DELETE", body: JSON.stringify({ files }) });
@@ -2443,6 +2571,8 @@ async function viewPlayback() {
   };
   async function loadDay() {
     $("pb").classList.toggle("live-only", !recording(cam));
+    if (!segs.length) $("pb-grid").innerHTML = `<span class="pb-card skel"><span class="pb-thumb"></span></span>`.repeat(6);
+    stopChain();
     segs = recording(cam) ? await api(`/api/recordings/${encodeURIComponent(cam)}/${date}`) : [];
     cur = -1;
     listHour = null;
@@ -2463,8 +2593,8 @@ async function viewPlayback() {
       if (i < 0) {
         pos = t;
         video.pause();
-        waitingLive = isToday();
-        showMsg(!segs.length ? "Ng\xE0y n\xE0y kh\xF4ng c\xF3 video" : isToday() ? "\u0110ang ch\u1EDD \u0111o\u1EA1n video m\u1EDBi\u2026" : "Kh\xF4ng c\xF3 video sau th\u1EDDi \u0111i\u1EC3m n\xE0y");
+        waitingLive = ongoing();
+        showMsg(!segs.length ? "Ng\xE0y n\xE0y kh\xF4ng c\xF3 video" : waitingLive ? "\u0110ang ch\u1EDD \u0111o\u1EA1n video m\u1EDBi\u2026" : "Kh\xF4ng c\xF3 video sau th\u1EDDi \u0111i\u1EC3m n\xE0y");
         draw();
         return;
       }
@@ -2474,13 +2604,207 @@ async function viewPlayback() {
     showMsg("");
     pos = t;
     const offset = t - segs[i].t;
-    if (i !== cur || swap) open(i, offset, play);
+    if (chain) openChain(i, offset, play);
+    else if (i !== cur || swap) open(i, offset, play);
     else if (pendingOffset != null) pendingOffset = offset;
     else {
       video.currentTime = offset;
       if (play) playVideo();
     }
     draw();
+  }
+  async function nextDay() {
+    const from = date;
+    date = shiftDate(date, 1);
+    await loadDay().catch(() => {
+      segs = [];
+    });
+    if (segs.length) return seek(segs[0].t, true);
+    date = from;
+    await loadDay();
+    showMsg("H\u1EBFt video c\u1EE7a ng\xE0y n\xE0y");
+    draw();
+  }
+  function openChain(i, offset, play) {
+    clearTimeout(swapTimer);
+    swap = null;
+    setCur(i);
+    if (!M) {
+      const ms = new window.ManagedMediaSource();
+      M = { ms, sb: null, gen: 0, map: [], at: 0, want: null, from: 0, ctl: null };
+      video.disableRemotePlayback = true;
+      video.dataset.url = "chain";
+      video.srcObject = ms;
+    }
+    const m = M.map.find((x) => x.f === segs[i].f), t = m && m.at + Math.min(offset, m.d - 0.1);
+    if (m && M.want == null && hasTime(t)) video.currentTime = t;
+    else {
+      stopChain();
+      M.map = [];
+      M.at = Math.ceil(M.at) + 100;
+      M.from = offset;
+      M.want = M.at + offset;
+      setWait(true);
+      note(`open ${segs[i].f} o=${offset.toFixed(1)} play=${+play}`);
+      feedChain(M, segs[i], ++M.gen);
+    }
+    if (play) playVideo();
+  }
+  function setCur(i) {
+    cur = i;
+    markCurrent();
+    $("pb-dl").href = fileUrl(segs[i]);
+    $("pb-dl").download = `${cam}_${date}_${segs[i].f}`;
+  }
+  const hasTime = (t) => {
+    const b = video.buffered;
+    for (let i = 0; i < b.length; i++) if (t >= b.start(i) && t < b.end(i) - 0.1) return true;
+    return false;
+  };
+  function stopChain() {
+    var _a;
+    if (!M) return;
+    M.gen++;
+    (_a = M.ctl) == null ? void 0 : _a.abort();
+  }
+  const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
+  const sbDone = (sb) => sb.updating ? new Promise((ok) => sb.addEventListener("updateend", ok, { once: true })) : null;
+  async function feedChain(L, s, gen) {
+    var _a;
+    const on = () => M === L && L.gen === gen && document.body.contains(video);
+    const day = date, id = cam;
+    let tries = 0, first = true;
+    if (L.ms.readyState !== "open") await new Promise((ok) => L.ms.addEventListener("sourceopen", ok, { once: true }));
+    while (on()) {
+      try {
+        const ctl = L.ctl = new AbortController();
+        const r = await fetch(`/rec/${encodeURIComponent(id)}/${day}/part/${s.f}?start=${first ? L.from.toFixed(2) : 0}`, { signal: ctl.signal });
+        if (!on()) return;
+        if (r.status === 404) {
+          note(`404 ${s.f}`);
+          if (++tries < (Date.now() / 1e3 - s.t < 200 ? 6 : 1)) {
+            await sleep(2e3);
+            continue;
+          }
+        } else if (!r.ok) throw new Error(`http ${r.status}`);
+        else {
+          const mime = r.headers.get("X-Mime");
+          if (!L.sb) {
+            L.sb = L.ms.addSourceBuffer(mime);
+            L.mime = mime;
+          }
+          const sb = L.sb;
+          await sbDone(sb);
+          if (!on()) return;
+          if (first && sb.buffered.length) {
+            sb.abort();
+            sb.remove(0, Infinity);
+            await sbDone(sb);
+          } else sb.abort();
+          if (L.mime !== mime) {
+            sb.changeType(mime);
+            L.mime = mime;
+          }
+          if (!on()) return;
+          const at = L.at;
+          sb.timestampOffset = at;
+          L.map.push({ f: s.f, at, d: +r.headers.get("X-Dur") || s.d });
+          const rd = r.body.getReader();
+          for (; ; ) {
+            const { done, value } = await rd.read();
+            if (!on()) return;
+            if (done) break;
+            await append(sb, value);
+            if (!on()) return;
+            if (L.want != null && hasTime(L.want)) {
+              video.currentTime = L.want;
+              L.want = null;
+            }
+          }
+          const b = sb.buffered, m = L.map[L.map.length - 1];
+          L.at = b.length ? Math.min(at + m.d, b.end(b.length - 1)) : at + m.d;
+          m.d = L.at - at;
+          if (L.want != null && b.length) {
+            video.currentTime = Math.max(b.start(b.length - 1), L.at - 0.5);
+            L.want = null;
+          }
+          first = false;
+          tries = 0;
+        }
+      } catch (e) {
+        if (!on()) return;
+        if (((_a = L.map[L.map.length - 1]) == null ? void 0 : _a.f) === s.f) L.map.pop();
+        note(`tai ${s.f}: ${e.name} ${e.message}`);
+        if (++tries > 8) return failChain();
+        await sleep(Math.min(8e3, 1e3 * tries));
+        continue;
+      }
+      for (; ; ) {
+        if (!on()) return;
+        const left = L.at - video.currentTime;
+        if (left < 40 * Math.max(1, speed)) {
+          const n = segs.find((x) => x.t > s.t);
+          if (n) {
+            s = n;
+            break;
+          }
+          if (!ongoing()) {
+            if (left < 0.7) {
+              note("het ngay");
+              nextDay();
+              return;
+            }
+          } else {
+            if (left < 0.7 && !video.paused) showMsg("\u0110ang ch\u1EDD \u0111o\u1EA1n video m\u1EDBi\u2026");
+            if (left > 5 && Date.now() / 1e3 < s.t + 2 * s.d) {
+              await sleep(1e3);
+              continue;
+            }
+            await refresh();
+            if (!on()) return;
+            if (!segs.some((x) => x.t > s.t)) await sleep(4e3);
+            continue;
+          }
+        }
+        await sleep(500);
+      }
+    }
+  }
+  async function append(sb, data) {
+    for (let i = 0; ; i++) {
+      await sbDone(sb);
+      try {
+        sb.appendBuffer(data);
+        break;
+      } catch (e) {
+        if (e.name !== "QuotaExceededError" || i > 20) throw e;
+        const b = sb.buffered, to = video.currentTime - 10;
+        if (b.length && b.start(0) < to) sb.remove(0, to);
+        else await sleep(2e3);
+      }
+    }
+    await sbDone(sb);
+  }
+  function failChain() {
+    const at = pos;
+    stopChain();
+    M = null;
+    chain = false;
+    cur = -1;
+    video.srcObject = null;
+    delete video.dataset.url;
+    seek(at, true);
+  }
+  function followChain() {
+    const t = video.currentTime, m = M.map.find((x) => t >= x.at && t < x.at + x.d);
+    const i = m ? segs.findIndex((s) => s.f === m.f) : -1;
+    if (i < 0) return false;
+    if (i !== cur) {
+      setCur(i);
+      note(`minute ${m.f}`);
+    }
+    pos = segs[i].t + t - m.at;
+    return true;
   }
   const load = (v, url) => {
     if (v.dataset.url === url && !v.error) return;
@@ -2496,7 +2820,7 @@ async function viewPlayback() {
     clearTimeout(swapTimer);
     swap = null;
     const v = spare();
-    if (offset > 0.5 || !play || v.dataset.url !== url || v.error || video.webkitDisplayingFullscreen) {
+    if (offset > 0.5 || !play || v.dataset.url !== url || v.error || v.readyState < 1 || video.webkitDisplayingFullscreen) {
       load(video, url);
       pendingOffset = offset;
       if (video.readyState >= 1) applyPending();
@@ -2505,13 +2829,21 @@ async function viewPlayback() {
     }
     v.muted = muted;
     v.playbackRate = v.defaultPlaybackRate = speed;
-    swap = { v, offset: 0, play, stage: "meta" };
-    if (v.readyState >= 1) swapSeek();
+    swap = { v, offset: 0, play, stage: "seek" };
+    swapSeek();
     swapTimer = setTimeout(() => {
-      if (!swap || swap.v !== v) return;
-      playVideo(v);
-      finishSwap();
+      if (swap && swap.v === v) playOnShown();
     }, 4e3);
+  }
+  function playOnShown() {
+    const { v, play } = swap;
+    swap = null;
+    clearTimeout(swapTimer);
+    v.pause();
+    pendingOffset = 0;
+    load(video, fileUrl(segs[cur]));
+    if (video.readyState >= 1) applyPending();
+    if (play) playVideo();
   }
   function swapSeek() {
     swap.stage = "seek";
@@ -2546,11 +2878,20 @@ async function viewPlayback() {
     }
   }
   function playVideo(v = video) {
+    if (v === video && v.readyState < 3) setWait(true);
+    const blocked = (e) => {
+      if (v === video) note(`play ${e.name}`);
+      if (e.name !== "NotAllowedError" || v !== video || live) return;
+      setTimeout(() => {
+        if (!v.paused || v !== video || live || needTap) return;
+        needTap = true;
+        showMsg("\u25B6 Ch\u1EA1m v\xE0o \u0111\xE2y \u0111\u1EC3 xem");
+      }, 400);
+    };
     v.play().catch((e) => {
-      if (e.name !== "NotAllowedError" || v.muted) return;
+      if (e.name !== "NotAllowedError" || v.muted) return blocked(e);
       setMuted(true);
-      v.play().catch(() => {
-      });
+      v.play().catch(blocked);
     });
   }
   function setMuted(m) {
@@ -2561,23 +2902,74 @@ async function viewPlayback() {
   const syncPlayBtn = () => {
     $("pb-play").textContent = shown().paused ? "\u25B6" : "\u275A\u275A";
   };
+  let lastT = 0;
+  function moving(v) {
+    if (v !== video) return;
+    const go = !v.paused && v.readyState >= 2 && v.currentTime !== lastT;
+    lastT = v.currentTime;
+    if (!go) return;
+    setWait(false);
+    if (needTap || M && msg.classList.contains("show") && !waitingLive) {
+      needTap = false;
+      showMsg("");
+    }
+  }
+  let waitTimer = null;
+  function setWait(on) {
+    clearTimeout(waitTimer);
+    if (!on) {
+      $("pb-wait").hidden = true;
+      return;
+    }
+    waitTimer = setTimeout(() => {
+      if (document.body.contains(video) && !live && !msg.classList.contains("show") && video.readyState < 3) $("pb-wait").hidden = false;
+    }, 400);
+  }
+  if (IOS_WEBVIEW) {
+    note(`ua ${navigator.userAgent}`);
+    video.addEventListener("pause", () => note("pause"));
+    const onVis = () => {
+      if (!document.body.contains(video)) return document.removeEventListener("visibilitychange", onVis);
+      note(`page ${document.visibilityState}`);
+    };
+    document.addEventListener("visibilitychange", onVis);
+  }
   for (const v of vids) {
     v.onloadedmetadata = () => {
       v.playbackRate = speed;
-      if (swap && swap.v === v && swap.stage === "meta") swapSeek();
-      else if (v === video && !swap && pendingOffset != null) applyPending();
+      if (v === video && !swap && pendingOffset != null) applyPending();
     };
     v.onseeked = () => {
       if (!swap || swap.v !== v || swap.stage !== "seek") return;
       if (!swap.play) return finishSwap();
       swap.stage = "play";
       video.pause();
-      playVideo(v);
+      v.play().catch((e) => {
+        if (e.name === "NotAllowedError" && swap && swap.v === v) playOnShown();
+      });
     };
     v.onplaying = () => {
       if (swap && swap.v === v && swap.stage === "play") finishSwap();
+      if (v === video) {
+        note("playing");
+        moving(v);
+      }
+    };
+    v.onwaiting = () => {
+      if (v === video) {
+        note("waiting");
+        setWait(true);
+      }
+    };
+    v.oncanplay = () => {
+      if (v === video) setWait(false);
     };
     v.ontimeupdate = () => {
+      moving(v);
+      if (M) {
+        if (v === video && !drag && !live && cur >= 0 && M.want == null && followChain()) draw();
+        return;
+      }
       if (v !== video || swap || cur < 0 || drag || waitingLive || pendingOffset != null || msg.classList.contains("show")) return;
       pos = segs[cur].t + v.currentTime;
       draw();
@@ -2585,21 +2977,30 @@ async function viewPlayback() {
     };
     v.onended = () => {
       if (v !== video || swap) return;
+      note("ended");
+      if (M) return;
       if (cur + 1 < segs.length) return seek(segs[cur + 1].t, true);
+      if (!ongoing()) return nextDay();
       pos = segs[cur].t + v.duration;
-      waitingLive = isToday();
-      showMsg(waitingLive ? "\u0110ang ch\u1EDD \u0111o\u1EA1n video m\u1EDBi\u2026" : "H\u1EBFt video c\u1EE7a ng\xE0y n\xE0y");
+      waitingLive = true;
+      showMsg("\u0110ang ch\u1EDD \u0111o\u1EA1n video m\u1EDBi\u2026");
       draw();
+      refresh();
     };
     v.onplay = v.onpause = () => {
       if (v === video) syncPlayBtn();
     };
     v.onerror = () => {
-      var _a, _b;
+      var _a, _b, _c, _d;
       if (!v.dataset.url) return;
       if (swap && swap.v === v) finishSwap();
       if (v !== video) return;
-      showMsg(((_a = segs[cur]) == null ? void 0 : _a.s3) ? "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c \u0111o\u1EA1n video n\xE0y t\u1EEB S3. Ki\u1EC3m tra m\u1EA1ng c\u1EE7a m\xE1y ch\u1EE7 ho\u1EB7c ph\u1EA7n L\u01B0u tr\u1EEF S3 \u1EDF trang C\xE0i \u0111\u1EB7t." : ((_b = v.error) == null ? void 0 : _b.code) === 4 ? "Tr\xECnh duy\u1EC7t n\xE0y kh\xF4ng ph\xE1t \u0111\u01B0\u1EE3c video H.265 c\u1EE7a camera. D\xF9ng Safari (iPhone, Mac) ho\u1EB7c Chrome / Edge (Android, Windows, Mac), ho\u1EB7c b\u1EA5m \u201CT\u1EA3i \u0111o\u1EA1n\u201D \u0111\u1EC3 xem b\u1EB1ng \u1EE9ng d\u1EE5ng kh\xE1c." : "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c \u0111o\u1EA1n video n\xE0y.");
+      if (M) {
+        note(`error ${(_a = v.error) == null ? void 0 : _a.code} ${((_b = v.error) == null ? void 0 : _b.message) || ""}`);
+        return failChain();
+      }
+      setWait(false);
+      showMsg(((_c = segs[cur]) == null ? void 0 : _c.s3) ? "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c \u0111o\u1EA1n video n\xE0y t\u1EEB S3. Ki\u1EC3m tra m\u1EA1ng c\u1EE7a m\xE1y ch\u1EE7 ho\u1EB7c ph\u1EA7n L\u01B0u tr\u1EEF S3 \u1EDF trang C\xE0i \u0111\u1EB7t." : ((_d = v.error) == null ? void 0 : _d.code) === 4 ? "Tr\xECnh duy\u1EC7t n\xE0y kh\xF4ng ph\xE1t \u0111\u01B0\u1EE3c video H.265 c\u1EE7a camera. D\xF9ng Safari (iPhone, Mac) ho\u1EB7c Chrome / Edge (Android, Windows, Mac), ho\u1EB7c b\u1EA5m \u201CT\u1EA3i \u0111o\u1EA1n\u201D \u0111\u1EC3 xem b\u1EB1ng \u1EE9ng d\u1EE5ng kh\xE1c." : "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c \u0111o\u1EA1n video n\xE0y.");
     };
   }
   $view.querySelector(".pb").addEventListener("click", () => {
@@ -2688,7 +3089,8 @@ async function viewPlayback() {
   };
   $("pb-full").onclick = () => setFull(!isFull());
   $("pb-screen").onclick = () => {
-    if (isFull()) pb.classList.toggle("bare");
+    if (needTap && !live) playVideo();
+    else if (isFull()) pb.classList.toggle("bare");
   };
   const onFsChange = () => {
     if (!document.body.contains(video)) return document.removeEventListener("fullscreenchange", onFsChange);
@@ -2857,17 +3259,27 @@ async function viewPlayback() {
     draw();
   };
   window.addEventListener("resize", onResize);
-  refreshTimer = setInterval(async () => {
-    if (!isToday() || drag) return;
-    const fresh = await api(`/api/recordings/${encodeURIComponent(cam)}/${date}`).catch(() => null);
-    if (!fresh || !isToday()) return;
+  async function refresh() {
+    if (!ongoing() && waitingLive && !drag) {
+      waitingLive = false;
+      return nextDay();
+    }
+    if (!ongoing() || drag) return;
+    const day = date, id = cam;
+    const fresh = await api(`/api/recordings/${encodeURIComponent(cam)}/${date}`, { quiet: true }).catch(() => null);
+    if (!fresh || date !== day || cam !== id) return;
     const playingFile = cur >= 0 ? segs[cur].f : null;
     segs = fresh;
     if (playingFile) cur = segs.findIndex((s) => s.f === playingFile);
     if (`${date}|${segs.length}|${segs.filter((s) => s.th).length}` !== listSig) renderList();
-    if (waitingLive) seek(pos, true);
-    else draw();
-  }, 2e4);
+    if (!waitingLive) return draw();
+    const next = segs.findIndex((s) => s.t + s.d > pos && (cur < 0 || s.t > segs[cur].t));
+    if (next >= 0) seek(Math.max(pos, segs[next].t), true);
+  }
+  let tick = 0;
+  refreshTimer = setInterval(() => {
+    if (++tick % 5 === 0 || waitingLive) refresh();
+  }, 4e3);
   async function startLive() {
     stopLive();
     clearTimeout(swapTimer);
@@ -2927,14 +3339,17 @@ async function viewPlayback() {
   liveV.onplay = liveV.onpause = () => {
     if (live) syncPlayBtn();
   };
-  leavePage = () => stopLive();
+  leavePage = () => {
+    stopLive();
+    stopChain();
+  };
   let talk = null;
   async function checkTalk(L) {
     var _a, _b;
     if (!((_a = navigator.mediaDevices) == null ? void 0 : _a.getUserMedia) || !window.WebSocket) return;
     if (!((_b = cameras.find((c) => c.id === cam)) == null ? void 0 : _b.talk_enabled)) return;
     for (let i = 0; i < 6 && live === L; i++) {
-      const r = await api(`/api/live/${encodeURIComponent(cam)}/talk`).catch(() => null);
+      const r = await api(`/api/live/${encodeURIComponent(cam)}/talk`, { quiet: true }).catch(() => null);
       if (live !== L) return;
       if (r == null ? void 0 : r.ok) {
         $("pb-talk").hidden = false;
@@ -3127,19 +3542,27 @@ function saveSnapshot(v, cam, t = Date.now() / 1e3) {
     toast("\u0110\xE3 l\u01B0u \u1EA3nh ch\u1EE5p.");
   }
 }
+const LIVE_WAIT = [8, 12, 18, 25];
+let liveOpened = 0;
 function playLive(v, cam, opts = {}) {
   const onMsg = opts.onMsg || (() => {
   });
-  let cur = null, timer = null, stopped = false, tries = 0;
+  let cur = null, timer = null, stopped = false, tries = 0, slow = 0;
   const connect = () => {
     timer = null;
-    cur = playLiveOnce(v, cam, { ...opts, onMsg }, (fatal) => {
+    cur = playLiveOnce(v, cam, { ...opts, onMsg, wait: LIVE_WAIT[Math.min(slow, LIVE_WAIT.length - 1)] }, (fatal, hung) => {
       if (stopped || fatal || timer) return;
       cur.stop();
+      if (hung) {
+        slow++;
+        onMsg("M\u1EA1ng ch\u1EADm, \u0111ang th\u1EED k\u1EBFt n\u1ED1i l\u1EA1i\u2026");
+        timer = setTimeout(connect, 300);
+        return;
+      }
       onMsg("M\u1EA5t k\u1EBFt n\u1ED1i v\u1EDBi camera, \u0111ang k\u1EBFt n\u1ED1i l\u1EA1i\u2026");
       timer = setTimeout(connect, Math.min(30, 2 ** tries++) * 1e3);
     }, () => {
-      tries = 0;
+      tries = slow = 0;
     });
   };
   connect();
@@ -3153,7 +3576,7 @@ function playLive(v, cam, opts = {}) {
   };
 }
 function playLiveOnce(v, cam, { onMsg = () => {
-}, play, quality = "" }, onLost, onPlaying) {
+}, play, quality = "", wait = 25 }, onLost, onPlaying) {
   const MS = window.ManagedMediaSource || window.MediaSource;
   let msg = "";
   const say = (t) => {
@@ -3196,7 +3619,19 @@ function playLiveOnce(v, cam, { onMsg = () => {
     if (L.stopped) return;
     const ws = L.ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api/live/${encodeURIComponent(cam)}${quality ? `?q=${quality}` : ""}`);
     ws.binaryType = "arraybuffer";
+    let t0 = performance.now(), opened = false;
+    L.guard = setInterval(() => {
+      const from = opened ? t0 : Math.max(t0, liveOpened);
+      if (performance.now() - from < (opened ? 30 : wait) * 1e3) return;
+      clearInterval(L.guard);
+      onLost(false, true);
+    }, 500);
+    ws.onopen = () => {
+      opened = true;
+      t0 = liveOpened = performance.now();
+    };
     ws.onmessage = (e) => {
+      clearInterval(L.guard);
       if (L.stopped) return;
       if (typeof e.data !== "string") {
         L.queue.push(e.data);
@@ -3213,6 +3648,7 @@ function playLiveOnce(v, cam, { onMsg = () => {
       L.sb.addEventListener("updateend", feed);
     };
     ws.onclose = (e) => {
+      clearInterval(L.guard);
       L.closed = true;
       if (!L.stopped) onLost(L.fatal || e.code === 4401);
     };
@@ -3272,6 +3708,7 @@ function playLiveOnce(v, cam, { onMsg = () => {
       var _a;
       if (L.stopped) return;
       L.stopped = true;
+      clearInterval(L.guard);
       ac.abort();
       try {
         (_a = L.ws) == null ? void 0 : _a.close();

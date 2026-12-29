@@ -180,6 +180,7 @@ class ZoneMonitor:
     # người đứng lâu ở cổng rồi đi, người khác tới đúng chỗ đó vẫn được báo
     BASELINE = 20
     STALL = 25            # không có khung nào lâu hơn (khung định kỳ là 10 s) = mất luồng / vừa khởi động
+    # vùng trong cài đặt zone_always (cần cảnh giác cao): có người là báo, kể cả trong lúc học lại cảnh
     ONE_FRAME_CONF = 0.6  # vùng trong cài đặt zone_one_frame: người chắc từ mức này thì báo ngay từ 1 khung
     # vùng trong cài đặt zone_need_motion: vật mới phải đang cử động mới được tính (lọc đống đồ, bao tải... bị
     # nhận nhầm là người). So với khung ~2 giây trước, cần ít nhất MOVE_MIN điểm ảnh trong khung vật thay đổi.
@@ -222,12 +223,14 @@ class ZoneMonitor:
         self.zones.clear()
         one_frame = set(filter(None, settings.get("zone_one_frame", "").split(",")))
         need_motion = set(filter(None, settings.get("zone_need_motion", "").split(",")))
+        always = set(filter(None, settings.get("zone_always", "").split(",")))
         for r in self.conn.execute("SELECT * FROM zones WHERE enabled = 1"):
             z = dict(r)
             z["points"] = np.array(json.loads(z["points"]), np.float32)
             z["classes"] = set(filter(None, z["classes"].split(",")))
             z["one_frame"] = str(z["id"]) in one_frame
             z["need_motion"] = str(z["id"]) in need_motion
+            z["always"] = str(z["id"]) in always
             if len(z["points"]) >= 3 and z["classes"]:
                 self.zones[z["camera"]].append(z)
         # chế độ "toàn bộ camera": mỗi camera được chọn có thêm một vùng ảo phủ cả khung hình
@@ -272,7 +275,7 @@ class ZoneMonitor:
                     continue
                 p = next((p for p in present if same_object(p[0], box)), None)
                 if p is None:
-                    p = [box, now, 0, quiet, now, group]  # vật có sẵn lúc học cảnh: coi như đã ghi
+                    p = [box, now, 0, quiet and not (z.get("always") and group == "person"), now, group]  # vật có sẵn lúc học cảnh: coi như đã ghi
                     present.append(p)
                 p[0], p[1], p[5] = box, now, group
                 seen.append((group, conf, box, p))
@@ -301,10 +304,10 @@ class ZoneMonitor:
                 sure = z.get("one_frame") and group == "person" and conf >= self.ONE_FRAME_CONF
                 if (p[2] >= 2 or sure) and not p[3]:
                     p[3] = True
-                    if not quiet:
+                    if not quiet or (z.get("always") and group == "person"):
                         new.append((group, conf, box))
             if new:
-                self.alert(cam, z, poly, frame, new, now)
+                self.alert(cam, z, frame, new, now)
         if gray is not None:
             self.history[cam][-1][2].extend(known_all)
 
@@ -428,19 +431,11 @@ class ZoneMonitor:
         moved = float(changed[mask].mean())
         return moved >= self.MOVE_MIN and moved >= bg * self.MOVE_VS_BG
 
-    def alert(self, cam, z, poly, frame, new, now):
+    def alert(self, cam, z, frame, new, now):
         group, conf, box = max(new, key=lambda d: d[1])
         labels = sorted({GROUP_LABELS[g] for g, _, _ in new})
 
-        def draw(img):
-            if z.get("virtual"):
-                for _, _, (x1, y1, x2, y2) in new:
-                    cv2.rectangle(img, (x1, y1), (x2, y2), (0, 255, 255), 4)
-                return
-            overlay = img.copy()
-            cv2.fillPoly(overlay, [poly], (0, 0, 255))
-            cv2.addWeighted(overlay, 0.18, img, 0.82, 0, img)
-            cv2.polylines(img, [poly], True, (0, 0, 255), 3)
+        def draw(img):  # chỉ khoanh người / xe; không vẽ vùng lên ảnh báo cho đỡ rối mắt
             for _, _, (x1, y1, x2, y2) in new:
                 cv2.rectangle(img, (x1, y1), (x2, y2), (0, 255, 255), 4)
 
@@ -454,9 +449,13 @@ class ZoneMonitor:
         if z.get("virtual"):
             notified, note = self.policy.send(cam, "camera", ("camera", cam), now, text, IMAGES_DIR / frame_img)
         else:  # vùng tự vẽ dùng khung giờ / thời gian chờ riêng của vùng
+            # người có thời gian chờ riêng: xe / chó mèo vừa báo ở vùng đó không được chặn tin báo có người
+            person = any(g == "person" for g, _, _ in new)
             notified, note = self.policy.send(
-                cam, "zone", ("zone", z["id"]), now, text, IMAGES_DIR / frame_img,
+                cam, "zone", ("zone", z["id"], "person") if person else ("zone", z["id"]), now, text, IMAGES_DIR / frame_img,
                 times=(z["start_time"], z["end_time"], z["cooldown"]), enabled=bool(z["notify"]))
+            if notified and person:
+                self.policy.last_sent[("zone", z["id"])] = now
         self.conn.execute(
             "INSERT INTO events(kind, camera, ts, last_seen, label, zone_id, score, img, frame_img, notified, note)"
             " VALUES ('zone', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
