@@ -13,6 +13,67 @@ let leavePage = null;  // dọn dẹp của trang đang mở (vd ngắt các lu�
 // trang Xem (trực tiếp) dùng chung quyền với Xem lại
 const can = (page) => { page = page === "live" ? "playback" : page; return !me || !(page in me.pages) || me.perms.includes(page); };
 
+// ---------- biểu tượng (nét đơn 24x24, cùng một kiểu trên mọi máy; không dùng emoji) ----------
+const ICONS = {
+  play: `<path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/>`,
+  pause: `<path d="M8.5 5.5v13M15.5 5.5v13" stroke-width="3"/>`,
+  stop: `<rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor"/>`,
+  back10: `<path d="M4 5v4.5h4.5M4.6 9.5A8 8 0 1 1 4 13"/><text x="12.2" y="15.6">10</text>`,
+  fwd10: `<path d="M20 5v4.5h-4.5M19.4 9.5A8 8 0 1 0 20 13"/><text x="11.8" y="15.6">10</text>`,
+  photo: `<path d="M4 8.5A1.5 1.5 0 0 1 5.5 7H8l1.4-2h5.2L16 7h2.5A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5z"/><circle cx="12" cy="12.8" r="3.3"/>`,
+  sound: `<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9a4.3 4.3 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/>`,
+  mute: `<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM16 9.7l4.6 4.6M20.6 9.7 16 14.3"/>`,
+  mic: `<rect x="9" y="3.5" width="6" height="10.5" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v2.5"/>`,
+  download: `<path d="M12 4v11M7.5 11l4.5 4.5 4.5-4.5M5 19.5h14"/>`,
+  expand: `<path d="M9 4.5H4.5V9M15 4.5h4.5V9M9 19.5H4.5V15M15 19.5h4.5V15"/>`,
+  shrink: `<path d="M4.5 9H9V4.5M19.5 9H15V4.5M4.5 15H9v4.5M19.5 15H15v4.5"/>`,
+  close: `<path d="M6 6l12 12M18 6 6 18"/>`,
+  left: `<path d="M14.5 5.5 8 12l6.5 6.5"/>`,
+  right: `<path d="M9.5 5.5 16 12l-6.5 6.5"/>`,
+  down: `<path d="m7 10 5 5 5-5"/>`,
+  open: `<path d="M8 16 17 7M9.5 7H17v7.5"/>`,
+  sort: `<path d="M8 5v14M4.5 8.5 8 5l3.5 3.5M16 19V5M12.5 15.5 16 19l3.5-3.5"/>`,
+  pip: `<rect x="3.5" y="5" width="17" height="14" rx="2"/><rect x="12" y="11.5" width="6" height="4.5" rx="1" fill="currentColor"/>`,
+  search: `<circle cx="10.8" cy="10.8" r="6.3"/><path d="m15.5 15.5 4.5 4.5"/>`,
+  filter: `<path d="M4 7.5h9M17.5 7.5H20M4 16.5h2.5M11 16.5h9"/><circle cx="15.2" cy="7.5" r="2.2"/><circle cx="8.8" cy="16.5" r="2.2"/>`,
+  plus: `<path d="M12 5v14M5 12h14"/>`,
+  refresh: `<path d="M19.5 5v4.5H15M19 9.5A7.7 7.7 0 1 0 19.7 13"/>`,
+  zone: `<path d="M5 7.5 14 5l5.5 6.5-4 7.5L6 17z"/>`,
+  replay: `<path d="M4 5v4.5h4.5M4.6 9.5A8 8 0 1 1 4 13M12 8.5V13l3 1.8"/>`,
+  gear: `<path d="m12 3.5 7.4 4.25v8.5L12 20.5l-7.4-4.25v-8.5z"/><circle cx="12" cy="12" r="3"/>`,
+  person: `<circle cx="12" cy="7" r="3"/><path d="M6.5 20v-3.5a5.5 5.5 0 0 1 11 0V20"/>`,
+  face: `<circle cx="12" cy="12" r="8"/><path d="M9 10v.01M15 10v.01M9 14.5a4.3 4.3 0 0 0 6 0"/>`,
+  car: `<path d="M4 16.5v-4l2-5.5h12l2 5.5v4zM4 12.5h16M6 16.5v2M18 16.5v2"/>`,
+  bike: `<circle cx="6" cy="16" r="3"/><circle cx="18" cy="16" r="3"/><path d="M6 16l3.5-6h5L18 16M14.5 10l-1-3H16M9.5 10l3 6H6"/>`,
+  paw: `<path d="M8 17c0-2.5 2-4.5 4-4.5s4 2 4 4.5c0 1.5-1.2 2-2.2 2h-3.6C9.2 19 8 18.5 8 17z"/><circle cx="6.5" cy="11.5" r="1.3"/><circle cx="10" cy="7.8" r="1.3"/><circle cx="14" cy="7.8" r="1.3"/><circle cx="17.5" cy="11.5" r="1.3"/>`,
+  sent: `<path d="M20 4.5 3.5 11l6 2.5L12 20z M20 4.5 9.5 13.5"/>`,
+  star: `<path d="m12 4 2.4 5.1 5.6.7-4.1 3.8 1.1 5.5L12 16.4l-5 2.7 1.1-5.5L4 9.8l5.6-.7z"/>`,
+  starOn: `<path fill="currentColor" d="m12 4 2.4 5.1 5.6.7-4.1 3.8 1.1 5.5L12 16.4l-5 2.7 1.1-5.5L4 9.8l5.6-.7z"/>`,
+  sun: `<circle cx="12" cy="12" r="3.8"/><path d="M12 3.5v2M12 18.5v2M3.5 12h2M18.5 12h2M6 6l1.4 1.4M16.6 16.6 18 18M18 6l-1.4 1.4M7.4 16.6 6 18"/>`,
+  moon: `<path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z"/>`,
+};
+const icon = (name) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
+const setIcon = (el, name, label = "") => { el.innerHTML = icon(name) + (label ? `<span>${label}</span>` : ""); };
+const CLOSE = icon("close");
+// đầu trang, giống nhau ở mọi trang: tên trang bên trái, nút bên phải
+const pageHead = (title, actions = "", sub = "") => `<header class="page-head"><div><h1>${title}</h1>${sub}</div>${actions ? `<div class="head-actions">${actions}</div>` : ""}</header>`;
+const PAGE_TITLES = { live: "Xem", playback: "Xem lại", events: "Cảnh báo", detections: "Biển số", plate: "Biển số", people: "Khuôn mặt",
+  cameras: "Camera", settings: "Cài đặt", users: "Người dùng" };
+
+// ---------- giao diện tối / sáng: mặc định tối, nhớ theo máy (index.html đặt sẵn trước khi vẽ trang) ----------
+const theme = () => document.documentElement.dataset.theme === "light" ? "light" : "dark";
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("theme", t); } catch {}
+  document.querySelector("meta[name=theme-color]").content = t === "light" ? "#f6f6f7" : "#0f1012";
+  document.querySelectorAll("[data-theme-toggle]").forEach((b) => {
+    const label = t === "light" ? "Giao diện tối" : "Giao diện sáng";
+    setIcon(b, t === "light" ? "moon" : "sun", label);
+    b.title = label;
+  });
+  window.dispatchEvent(new Event("resize"));  // thanh thời gian vẽ bằng canvas: vẽ lại theo màu mới
+}
+
 // ---------- app Android TV (thư mục android-tv): trang chạy trong WebView của app, app gắn sẵn cầu nối window.CameraApp ----------
 // App chỉ có Xem / Xem lại, Cảnh báo, Biển số. Báo cho app camera đang xem để nút Home / "Thu nhỏ" thu camera đó vào góc màn hình.
 const APP = (() => { try { return !!window.CameraApp; } catch { return false; } })();
@@ -23,7 +84,7 @@ if (APP) {
   const b = document.createElement("button");
   b.type = "button";
   b.className = "ghost app-settings";
-  b.textContent = "⚙ Cài đặt";
+  setIcon(b, "gear", "Cài đặt");
   b.onclick = () => appCall("settings");
   document.querySelector(".topbar [data-logout]").before(b);
 }
@@ -121,7 +182,7 @@ if (TV) {
   }, true);
   // thẻ ảnh (Biển số, Cảnh báo): OK trên remote = bấm vào thẻ
   window.addEventListener("keydown", (e) => {
-    if ((e.key === "Enter" || e.key === " ") && e.target.matches?.(".card[tabindex]")) { e.preventDefault(); e.target.click(); }
+    if ((e.key === "Enter" || e.key === " ") && e.target.matches?.(".card[tabindex], .chip input")) { e.preventDefault(); e.target.click(); }
   });
   window.addEventListener("keydown", (e) => {
     if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
@@ -154,6 +215,11 @@ const fmtDayLabel = (t) => {
   const k = isoDate(d);
   const name = k === today ? "Hôm nay" : k === yest ? "Hôm qua" : WEEKDAYS[d.getDay()];
   return `${name}, ${pad(d.getDate())}/${pad(d.getMonth() + 1)}`;
+};
+// nút chọn ngày ở Xem lại: điện thoại chỉ đủ chỗ cho nhãn ngắn (style.css ẩn / hiện)
+const dayButton = (date) => {
+  const long = fmtDayLabel(dayStartTs(date)), [name, dm] = long.split(", ");
+  return `<span class="long">${long}</span><span class="short">${name.startsWith("Hôm") ? name : dm}</span>${icon("down")}`;
 };
 function fmtDuration(sec) {
   sec = Math.max(0, Math.round(sec));
@@ -203,7 +269,25 @@ const recall = (path) => { const c = seen.get(path); return c && Date.now() - c.
 const listUrl = (kind, f = {}, offset = 0) => `/api/${kind}?${new URLSearchParams({ ...f, limit: PAGE_SIZE, offset })}`;
 // khung xương nhấp nháy trong lúc chờ danh sách
 const skeletonCards = (n = TV ? 8 : 12) => `<div class="grid" aria-busy="true" aria-label="Đang tải">${`<div class="card skel"><div class="thumb"></div><div class="body"><i></i><i class="short"></i></div></div>`.repeat(n)}</div>`;
-const spinner = (text = "Đang tải…") => `<div class="empty loading-box"><span class="spin"></span>${text}</div>`;
+const spinner = (text = "Đang tải…") => {
+  const title = PAGE_TITLES[location.hash.replace(/^#\//, "").split(/[/?]/)[0]];
+  return `${title ? pageHead(title) : ""}<div class="empty loading-box"><span class="spin"></span>${text}</div>`;
+};
+// hàng nút tròn chọn một (camera, loại cảnh báo): là radio thật nên form đọc / đặt giá trị như ô chọn
+const chips = (name, opts, cur = "", label = "") => `<div class="chips" role="radiogroup" aria-label="${label}">${opts.map(([v, l]) =>
+  `<label class="chip"><input type="radio" name="${name}" value="${esc(v)}" ${cur === v ? "checked" : ""}><span>${l}</span></label>`).join("")}</div>`;
+const cameraChips = (cur) => cameras.length > 1 ? chips("camera", [["", "Mọi camera"], ...cameras.map((c) => [c.id, esc(c.name)])],
+  cameras.some((c) => c.id === cur) ? cur : "", "Camera") : `<input type="hidden" name="camera" value="">`;
+// chèn tên ngày vào giữa danh sách thẻ xếp theo giờ
+function byDay(items, card, at) {
+  let day = "", html = "";
+  for (const it of items) {
+    const k = dayKey(at(it));
+    if (k !== day) { html += `${day ? "</div>" : ""}<h2 class="day-head">${fmtDayLabel(at(it))}</h2><div class="grid">`; day = k; }
+    html += card(it);
+  }
+  return html + "</div>";
+}
 
 async function request(path, opts) {
   const { quiet, ...rest } = opts;
@@ -230,7 +314,13 @@ function toast(msg) {
   const el = document.createElement("div");
   el.className = "toast";
   el.textContent = msg;
-  document.body.appendChild(el);
+  // hộp thoại đang mở nằm trên mọi thứ của trang (top layer): thông báo phải nằm trong hộp mới thấy được;
+  // hộp đóng trước khi thông báo tắt thì trả thông báo về trang
+  const box = [...document.querySelectorAll("dialog[open]")].pop();
+  // (nằm gọn bên trong hộp, vì Safari cắt mất phần thò ra ngoài mép hộp)
+  if (box) el.style.top = `${Math.max(0, box.getBoundingClientRect().top) + 10}px`;
+  (box || document.body).appendChild(el);
+  box?.addEventListener("close", () => { if (el.isConnected) { el.style.top = ""; document.body.appendChild(el); } }, { once: true });
   setTimeout(() => el.remove(), 2200);
 }
 function readParams() {
@@ -253,13 +343,12 @@ function applyAccount() {
   document.querySelectorAll("[data-nav]").forEach((a) => (a.hidden = !can(a.dataset.nav)));
   document.querySelectorAll("[data-account]").forEach((b) => (b.hidden = me.open));
   document.querySelectorAll("[data-logout]").forEach((b) => (b.hidden = me.open));
-  document.querySelector(".topbar [data-account]").textContent = me.username;
+  document.querySelector(".topbar [data-account]").innerHTML = `<i class="avatar">${esc((me.username || "?").slice(0, 1).toUpperCase())}</i><span>${esc(me.username)}</span>`;
   if (APP) {
     APP_HIDDEN.forEach((p) => document.querySelectorAll(`[data-nav="${p}"]`).forEach((a) => (a.hidden = true)));
     document.querySelectorAll("[data-account], [data-nav-more]").forEach((b) => (b.hidden = true));
     document.querySelectorAll('[data-nav="detections"]').forEach((a) => {
-      const label = a.querySelector("span") || a;
-      label.textContent = "Biển số";
+      a.querySelector("span").textContent = "Biển số";
     });
   }
 }
@@ -285,8 +374,7 @@ async function route() {
   const tab = nav === "playback" ? "live" : nav;  // Xem lại một camera mở từ trang Xem
   document.querySelectorAll("[data-nav]").forEach((a) => a.classList.toggle("active", a.dataset.nav === tab));
   document.querySelector("[data-nav-more]").classList.toggle("active", MORE_PAGES.includes(nav));
-  document.getElementById("page-title").textContent = nav === "playback" ? "Xem lại"
-    : document.querySelector(`.mainnav [data-nav="${nav}"]`)?.textContent || "";
+  document.title = `${PAGE_TITLES[nav] || "Camera"} · Camera AI`;
   window.scrollTo(0, 0);
   $view.dataset.page = path.split("/")[1] || "";  // CSS theo trang (app TV: Biển số / Cảnh báo gọn hơn)
   if (!me) {
@@ -354,46 +442,55 @@ function collapsibleFilters(form, keys) {
   const toggle = form.querySelector(".filters-toggle");
   const mark = () => {
     const n = keys.filter((k) => form[k].value).length;
-    toggle.textContent = n ? `Bộ lọc · ${n}` : "Bộ lọc";
+    toggle.innerHTML = `${icon("filter")}<span>Bộ lọc</span>${n ? `<b>${n}</b>` : ""}`;
     toggle.classList.toggle("on", n > 0);
   };
-  toggle.onclick = () => toggle.setAttribute("aria-expanded", String(form.classList.toggle("open")));
+  const open = (on) => {
+    toggle.setAttribute("aria-expanded", String(form.classList.toggle("open", on)));
+    document[on ? "addEventListener" : "removeEventListener"]("pointerdown", outside, true);
+  };
+  const outside = (e) => { if (!form.contains(e.target) || !document.body.contains(form)) open(false); };
+  toggle.onclick = () => open(!form.classList.contains("open"));
+  form.addEventListener("keydown", (e) => { if (e.key === "Escape" && form.classList.contains("open")) { open(false); toggle.focus(); } });
   form.addEventListener("change", mark);
   mark();
   return mark;
 }
+function clearFilters(form) {
+  for (const k of ["q", "date_from", "date_to", "sort"]) form[k].value = "";
+  form.querySelectorAll('.chip input[value=""]').forEach((b) => (b.checked = true));
+}
+// đổi ô nào là lọc ngay, không cần nút "Lọc"; ô tìm thì chờ Enter (hoặc bấm × xoá chữ)
+function autoFilter(form, apply) {
+  form.addEventListener("change", (e) => { if (e.target.type !== "search" && e.target.id !== "auto") apply(); });
+  form.q.addEventListener("search", () => { if (!form.q.value) apply(); });
+}
 
-const filterDates = (p) => `
-        <label class="det-date"><span>Từ ngày</span><input type="date" name="date_from" value="${esc(p.date_from || "")}" title="Từ ngày"></label>
-        <label class="det-date"><span>Đến ngày</span><input type="date" name="date_to" value="${esc(p.date_to || "")}" title="Đến ngày"></label>`;
+const filtersHtml = (p, { placeholder, kinds = "", sorts }) => `
+    <form class="filters" id="filters">
+      <div class="filter-bar">
+        <label class="search">${icon("search")}<input type="search" name="q" value="${esc(p.q || "")}" placeholder="${placeholder}" enterkeyhint="search" aria-label="Tìm"></label>
+        <button type="button" class="filters-toggle" aria-expanded="false" aria-controls="filters-more"></button>
+        <div class="filters-more" id="filters-more">
+          <label>Từ ngày<input type="date" name="date_from" value="${esc(p.date_from || "")}"></label>
+          <label>Đến ngày<input type="date" name="date_to" value="${esc(p.date_to || "")}"></label>
+          <label class="wide">Sắp xếp<select name="sort">${sorts.map(([k, l]) => `<option value="${k}" ${(p.sort || "") === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+          <label class="check wide"><input type="checkbox" id="auto" checked> Tự cập nhật khi có mới</label>
+          <button type="button" id="clear" class="wide">Bỏ hết bộ lọc</button>
+        </div>
+      </div>
+      <div class="chip-rows">${kinds}${cameraChips(p.camera)}</div>
+    </form>`;
 
 async function viewDetections() {
   const p = readParams();
-  const camOpts = cameras.map((c) => `<option value="${esc(c.id)}" ${p.camera === c.id ? "selected" : ""}>${esc(c.name)}</option>`).join("");
   $view.innerHTML = `
-    <h1 class="det-title">Biển số</h1>
-    <div class="stats det-stats" id="stats"></div>
-    <form class="toolbar det-filters" id="filters">
-      <input type="search" name="q" placeholder="Tìm biển số, vd 30A123" value="${esc(p.q || "")}">
-      <button type="button" id="filters-toggle" class="filters-toggle" aria-expanded="false" aria-controls="filters-more">Bộ lọc</button>
-      <div class="filters-more" id="filters-more">
-        <select name="camera" aria-label="Camera"><option value="">Tất cả camera</option>${camOpts}</select>
-        ${filterDates(p)}
-        <select name="sort" aria-label="Sắp xếp">
-          <option value="">Mới nhất trước</option>
-          <option value="oldest" ${p.sort === "oldest" ? "selected" : ""}>Cũ nhất trước</option>
-          <option value="count" ${p.sort === "count" ? "selected" : ""}>Nhiều lần nhất (mỗi biển 1 thẻ)</option>
-        </select>
-        <button class="primary" type="submit">Lọc</button>
-        <button type="button" id="clear">Xoá lọc</button>
-        <span class="grow"></span>
-        <label class="check"><input type="checkbox" id="auto" checked> Tự làm mới</label>
-      </div>
-    </form>
+    ${pageHead("Biển số", "", `<p class="stat-line" id="stats"></p>`)}
+    ${filtersHtml(p, { placeholder: "Tìm biển số, vd 30A123", sorts: [["", "Mới nhất trước"], ["oldest", "Cũ nhất trước"], ["count", "Nhiều lần nhất (mỗi biển 1 thẻ)"]] })}
     <div id="list"></div>`;
 
   const form = document.getElementById("filters");
-  const markFilters = collapsibleFilters(form, ["camera", "date_from", "date_to", "sort"]);
+  const markFilters = collapsibleFilters(form, ["date_from", "date_to", "sort"]);
   let offset = Number(p.offset || 0);
   let loadN = 0;
   const load = async (auto = false) => {
@@ -414,8 +511,8 @@ async function viewDetections() {
     await stats;
   };
   form.addEventListener("submit", (e) => { e.preventDefault(); offset = 0; load(); });
-  form.sort.onchange = () => { offset = 0; load(); };
-  document.getElementById("clear").onclick = () => { form.reset(); form.q.value = ""; form.camera.value = ""; form.date_from.value = ""; form.date_to.value = ""; form.sort.value = ""; offset = 0; load(); };
+  autoFilter(form, () => { offset = 0; load(); });
+  document.getElementById("clear").onclick = () => { clearFilters(form); offset = 0; load(); };
   const auto = document.getElementById("auto");
   refreshTimer = setInterval(() => { if (auto.checked && !$modal.open && offset === 0) load(true).catch(() => {}); }, 10000);
   await load();
@@ -425,15 +522,8 @@ const fmtNum = (v) => v === "…" ? `<i class="skel-num"></i>` : Number(v ?? 0).
 
 function renderStats(s) {
   if (!s) s = { today_sightings: "…", today_plates: "…", total_sightings: "…", total_plates: "…" };
-  document.getElementById("stats").innerHTML = [
-    ["Lượt xuất hiện hôm nay", s.today_sightings],
-    ["Biển số khác nhau hôm nay", s.today_plates],
-    ["Tổng lượt đã lưu", s.total_sightings],
-    ["Tổng biển số", s.total_plates],
-  ].map(([l, v]) => `<div class="stat"><div class="label">${l}</div><div class="value">${fmtNum(v)}</div></div>`).join("")
-    // điện thoại: gộp thành 2 ô "Hôm nay" / "Đã lưu" cho đỡ cao
-    + [["Hôm nay", s.today_sightings, s.today_plates], ["Đã lưu", s.total_sightings, s.total_plates]].map(([l, a, b]) =>
-      `<div class="stat stat-sum"><div class="label">${l} · lượt / biển</div><div class="value">${fmtNum(a)} <small>/</small> ${fmtNum(b)}</div></div>`).join("");
+  const el = document.getElementById("stats");
+  if (el) el.innerHTML = `Hôm nay <b>${fmtNum(s.today_sightings)}</b> lượt, <b>${fmtNum(s.today_plates)}</b> biển<span class="more"> · đã lưu ${fmtNum(s.total_sightings)} lượt, ${fmtNum(s.total_plates)} biển</span>`;
 }
 
 // Vẽ lại danh sách mà không đổi gì thì giữ nguyên, có đổi thì chỉ thay thẻ khác: ảnh không nháy, không mất chỗ đang xem
@@ -458,7 +548,7 @@ function renderCards(data, offset, goto) {
     list.innerHTML = `<div class="empty">Chưa có lần nhận diện nào khớp bộ lọc.</div>`;
     return;
   }
-  patchList(list, `<div class="grid">${data.items.map(cardHtml).join("")}</div>
+  patchList(list, `${readParams().sort === "count" ? `<div class="grid">${data.items.map(cardHtml).join("")}</div>` : byDay(data.items, cardHtml, (x) => x.first_seen)}
     <div class="pager">
       <button ${offset === 0 ? "disabled" : ""} data-go="${offset - PAGE_SIZE}">‹ Mới hơn</button>
       <span>${offset + 1}–${offset + data.items.length} / ${data.total}${readParams().sort === "count" ? " biển" : ""}</span>
@@ -470,22 +560,20 @@ function renderCards(data, offset, goto) {
 
 function cardHtml(s) {
   const dur = s.last_seen - s.first_seen;
-  const score = s.ocr_score >= 0.9 ? "ok" : s.ocr_score >= 0.8 ? "accent" : "warn";
-  const src = readerName(s);
+  // chỉ ghi chú khi đáng để ý: máy đọc không chắc, hoặc AI-cloud / người đã can thiệp
+  const flag = s.ai_status === "read" && !s.corrected_plate ? `<span class="note" title="Máy không đọc được, AI qua OpenRouter đọc">AI-cloud đọc</span>`
+    : s.ai_status === "fixed" && s.corrected_plate === s.ai_plate ? `<span class="note">AI-cloud đã sửa</span>`
+    : s.corrected_plate ? `<span class="note">Đã sửa tay</span>`
+    : s.ai_status === "differs" ? `<span class="note warn" title="AI-cloud đọc là ${esc(s.ai_plate)}">AI-cloud: ${esc(s.ai_plate)}?</span>`
+    : s.ocr_score < 0.9 ? `<span class="note ${s.ocr_score < 0.8 ? "warn" : ""}" title="Mức chắc chắn khi máy đọc biển">chắc ${Math.round(s.ocr_score * 100)}%</span>` : "";
   return `<div class="card" data-key="${s.id}"${TV ? ` tabindex="0"` : ""}>
     <div class="thumb">
       <img class="frame" loading="lazy" decoding="async" src="${thumb(s.frame_img)}" alt="">
       <img class="crop" loading="lazy" src="${img(s.plate_img)}" alt="">
     </div>
     <div class="body">
-      <div class="row">
-        <span class="plate">${esc(s.plate)}</span>
-        ${s.ai_status === "read" && !s.corrected_plate ? `<span class="badge accent" title="Máy không đọc được, AI qua OpenRouter đọc">AI-cloud</span>`
-          : s.ai_status === "fixed" && s.corrected_plate === s.ai_plate ? `<span class="badge accent">AI-cloud đã sửa</span>`
-          : s.corrected_plate ? `<span class="badge accent">Đã sửa</span>` : `<span class="badge ${score}" title="${s.reader === "fast" ? "Mô hình cct-xs tự huấn luyện, chạy trên máy chủ" : "OCR cũ đọc"}">${src} ${Math.round(s.ocr_score * 100)}%</span>`}
-        ${s.ai_status === "differs" && !s.corrected_plate ? `<span class="badge warn" title="AI-cloud đọc là ${esc(s.ai_plate)}">AI-cloud: ${esc(s.ai_plate)}?</span>` : ""}
-      </div>
-      <div class="meta"><b>${esc(s.camera_name || s.camera)}</b> · ${fmtTime(s.first_seen)}${dur >= 60 ? `–${fmtTime(s.last_seen)} (${fmtDuration(dur)})` : ""} · ${fmtDate(s.first_seen)}${s.plate_count ? `<a class="seen-count" href="${plateLink(s.plate)}" title="Xem lịch trình biển này">${s.plate_count} lần ›</a>` : ""}</div>
+      <div class="row"><span class="plate">${esc(s.plate)}</span><time>${fmtTime(s.first_seen)}</time></div>
+      <div class="meta"><span>${esc(s.camera_name || s.camera)}${dur >= 60 ? ` · ${fmtDuration(dur)}` : ""}${readParams().sort === "count" ? ` · ${fmtDate(s.first_seen)}` : ""}</span>${flag}${s.plate_count > 1 ? `<a class="seen-count" href="${plateLink(s.plate)}" title="Xem lịch trình biển này">${s.plate_count} lần</a>` : ""}</div>
     </div>
   </div>`;
 }
@@ -512,7 +600,7 @@ function openSighting(s, onChange) {
   $modalBody.innerHTML = `
     <div class="modal-head">
       <span class="plate lg">${esc(s.plate)}</span>
-      <button class="icon-btn" id="m-close" aria-label="Đóng">×</button>
+      <button class="icon-btn" id="m-close" aria-label="Đóng">${CLOSE}</button>
     </div>
     <div class="modal-content">
       <div><img class="frame" src="${img(s.frame_img)}" alt="Ảnh toàn cảnh"></div>
@@ -581,8 +669,8 @@ async function viewTimeline(plate) {
 
   $view.innerHTML = `
     <div class="plate-head">
-      <span><button type="button" class="back-btn" id="tl-back" aria-label="Quay lại trang trước">‹</button><span class="plate lg">${esc(plate)}</span></span>
-      <button type="button" id="watch" class="${data.watched ? "primary" : ""}" title="Gửi Telegram mỗi khi xe này xuất hiện">${data.watched ? "★ Đang theo dõi" : "☆ Theo dõi biển này"}</button>
+      <span><button type="button" class="back-btn" id="tl-back" aria-label="Quay lại trang trước">${icon("left")}</button><span class="plate lg">${esc(plate)}</span></span>
+      <button type="button" id="watch" class="${data.watched ? "primary" : ""}" title="Gửi Telegram mỗi khi xe này xuất hiện">${data.watched ? `${icon("starOn")}<span>Đang theo dõi</span>` : `${icon("star")}<span>Theo dõi biển này</span>`}</button>
       <div class="facts">
         <div class="fact"><div class="label">Tổng số lần xuất hiện</div><div class="value">${sm.n || 0}</div></div>
         <div class="fact"><div class="label">Lần đầu thấy</div><div class="value">${sm.first_seen ? fmtDateTime(sm.first_seen) : "—"}</div></div>
@@ -590,12 +678,11 @@ async function viewTimeline(plate) {
         <div class="fact"><div class="label">Tổng thời gian có mặt</div><div class="value">${fmtDuration(sm.dwell || 0)}</div></div>
       </div>
     </div>
-    <form class="toolbar" id="f">
-      <span>Từ</span><input type="date" name="date_from" value="${from}">
-      <span>đến</span><input type="date" name="date_to" value="${to}">
+    <form class="inline-form range" id="f">
+      <label>Từ<input type="date" name="date_from" value="${from}"></label>
+      <label>Đến<input type="date" name="date_to" value="${to}"></label>
       <button class="primary">Xem</button>
-      <span class="grow"></span>
-      <span class="sub" style="margin:0">${data.items.length} lần trong khoảng đã chọn</span>
+      <span class="hint">${data.items.length} lần trong khoảng này</span>
     </form>
     <div id="chart"></div>
     <div id="timeline"></div>`;
@@ -639,7 +726,7 @@ function renderDayChart(items, camsSeen) {
   const axis = [0, 3, 6, 9, 12, 15, 18, 21, 24].map((h) => `<span style="left:${(h / 24) * 100}%">${h}h</span>`).join("");
   const el = document.getElementById("chart");
   el.innerHTML = `<div class="panel">
-    <h2>Biểu đồ có mặt theo ngày</h2>
+    <h2>Theo ngày</h2>
     <div class="daychart">${rowsHtml}<div></div><div class="axis">${axis}</div></div>
     <div class="legend">${camsSeen.map((c) => `<span><i style="background:${camColor(c)}"></i>${esc(camName(c))}</span>`).join("")}</div>
   </div>`;
@@ -677,7 +764,7 @@ function renderTimeline(items) {
   });
   html += `</div>`;
   const el = document.getElementById("timeline");
-  el.innerHTML = `<div class="panel"><h2>Lịch trình di chuyển</h2>${html}</div>`;
+  el.innerHTML = `<div class="panel"><h2>Từng lần xuất hiện</h2>${html}</div>`;
   el.querySelectorAll("img.frame").forEach((im) => (im.onclick = () => openSighting(sorted[im.dataset.i], route)));
 }
 
@@ -695,7 +782,7 @@ async function viewCameras() {
   const [cams, zones, rec] = await Promise.all([api("/api/cameras"), api("/api/zones"), api("/api/recordings").catch(() => ({}))]);
   cameras = cams;
   $view.innerHTML = `
-    <div class="head-row"><h1>Camera</h1>${me?.cameras ? "" : `<button class="primary" id="cam-add">+ Thêm camera</button>`}</div>
+    ${pageHead("Camera", me?.cameras ? "" : `<button class="primary" id="cam-add">${icon("plus")}<span>Thêm camera</span></button>`)}
     ${cameras.length ? "" : `<div class="empty">Chưa có camera nào. Bấm “Thêm camera” để thêm camera có RTSP (Dahua, Imou, Hikvision, EZVIZ, Tapo…).</div>`}
     <div class="cam-grid">${cameras.map((c) => camHtml(c, zones.filter((z) => z.camera === c.id), rec.cameras?.[c.id])).join("")}</div>`;
   const addBtn = document.getElementById("cam-add");
@@ -741,6 +828,7 @@ async function viewCameras() {
       toast("Đã lưu. Worker sẽ áp dụng trong khoảng 15 giây.");
       cameras = await api("/api/cameras");
       el.querySelector("[data-playback]").hidden = !f.elements.record.checked;
+      el.querySelector(".cam-title").innerHTML = `<b>${esc(f.elements.name.value)}</b>${f.elements.location.value ? `<span>${esc(f.elements.location.value)}</span>` : ""}`;
     };
     loadSnap();
   });
@@ -748,7 +836,7 @@ async function viewCameras() {
 
 function recBadge(c, r) {
   if (!c.record_enabled) return "";
-  if (r?.recording) return `<span class="badge danger rec-dot">Đang ghi</span>`;
+  if (r?.recording) return `<span class="badge rec">Đang ghi</span>`;
   if (!r?.error) return `<span class="badge warn">Chờ ghi</span>`;
   // camera Xiaomi hay rớt vài chục giây rồi tự có hình lại: chỉ báo lỗi khi đã mất quá 2 phút
   const down = r.down_since ? Date.now() / 1000 - r.down_since : Infinity;
@@ -762,32 +850,37 @@ function camHtml(c, zones, rec) {
   let status;
   if (!active) status = `<span class="badge">Chưa bật tính năng</span>`;
   else if (c.connected && c.last_frame_at && now - c.last_frame_at < 30) {
-    const motion = c.motion != null ? ` · AI chạy ${Math.round(c.motion * 100)}% số khung` : "";
-    status = `<span class="badge ok">Đang hoạt động</span><span>${(c.fps || 0).toFixed(1)} khung/giây${motion}</span>`;
-  } else status = `<span class="badge danger">Mất kết nối</span>${c.last_frame_at ? `<span>khung cuối ${ago(c.last_frame_at)}</span>` : ""}`;
+    status = `<span class="badge ok" title="${(c.fps || 0).toFixed(1)} khung/giây${c.motion != null ? `, AI chạy ${Math.round(c.motion * 100)}% số khung` : ""}">Đang hoạt động</span>`;
+  } else status = `<span class="badge danger">Mất kết nối${c.last_frame_at ? ` · khung cuối ${ago(c.last_frame_at)}` : ""}</span>`;
+  const sw = (name, label, on, extra = "") => `<label class="switch-row"${extra}><span>${label}</span><input type="checkbox" class="switch" name="${name}" ${on ? "checked" : ""}></label>`;
   return `<div class="cam" data-id="${esc(c.id)}">
     <div class="snap"></div>
+    <button type="button" class="snap-btn" data-snap aria-label="Lấy ảnh mới" title="Lấy ảnh mới">${icon("refresh")}</button>
     <form class="body">
-      <div class="status">${status}${recBadge(c, rec)}<span class="grow"></span><span>${c.sightings} lượt · stream <code>${esc(c.id)}</code></span></div>
-      <div class="row"><input name="name" value="${esc(c.name)}" placeholder="Tên camera" aria-label="Tên camera"></div>
-      <div class="row"><input name="location" value="${esc(c.location)}" placeholder="Vị trí (vd: cổng trước)" aria-label="Vị trí"></div>
-      <div class="row wrap">
-        <label class="check"><input type="checkbox" name="lpr" ${c.lpr_enabled ? "checked" : ""}> Biển số</label>
-        <label class="check"><input type="checkbox" name="face" ${c.face_enabled ? "checked" : ""}> Khuôn mặt</label>
-        <label class="check"><input type="checkbox" name="record" ${c.record_enabled ? "checked" : ""}> Ghi hình</label>
-        <label class="check" data-rec-audio ${c.record_enabled ? "" : "hidden"}><input type="checkbox" name="record_audio" ${c.record_audio ? "checked" : ""}> Kèm tiếng</label>
-        <label class="check" title="Hiện nút 🎙 khi xem trực tiếp (camera phải có loa). Camera ngoài đường thì để tắt."><input type="checkbox" name="talk" ${c.talk_enabled ? "checked" : ""}> Nói qua loa</label>
-        <button type="button" data-zones>Vùng cảnh báo${zones.length ? ` (${zones.length})` : ""}</button>
+      <div class="cam-title"><b>${esc(c.name)}</b>${c.location ? `<span>${esc(c.location)}</span>` : ""}</div>
+      <div class="status">${status}${recBadge(c, rec)}</div>
+      <div class="cam-actions">
+        <button type="button" data-zones>${icon("zone")}<span>Vùng cảnh báo${zones.length ? ` · ${zones.length}` : ""}</span></button>
+        <a class="btn" href="#/playback?camera=${encodeURIComponent(c.id)}" data-playback ${c.record_enabled ? "" : "hidden"}>${icon("replay")}<span>Xem lại</span></a>
       </div>
-      <div class="row src-row"><span class="src" title="${esc(c.source || "")}">${c.source ? `Nguồn: <code>${esc(c.source)}</code>` : "Nguồn: không thấy trong go2rtc"}</span></div>
-      <div class="row wrap cam-actions">
-        <button type="button" data-source>Đổi link</button>
-        <button type="button" class="danger-text" data-delete>Xoá</button>
-        <span style="flex:1"></span>
-        <a href="#/playback?camera=${encodeURIComponent(c.id)}" data-playback ${c.record_enabled ? "" : "hidden"}><button type="button">Xem lại</button></a>
-        <button type="button" data-snap>Làm mới ảnh</button>
-        <button class="primary">Lưu</button>
-      </div>
+      <details class="cam-more">
+        <summary>${icon("gear")}<span>Tính năng và tên</span>${icon("right")}</summary>
+        <div class="cam-fields">
+          ${sw("lpr", "Đọc biển số", c.lpr_enabled)}
+          ${sw("face", "Nhận khuôn mặt", c.face_enabled)}
+          ${sw("record", "Ghi hình", c.record_enabled)}
+          ${sw("record_audio", "Ghi kèm tiếng", c.record_audio, ` data-rec-audio ${c.record_enabled ? "" : "hidden"}`)}
+          ${sw("talk", "Nói qua loa camera", c.talk_enabled, ` title="Hiện nút micro khi xem trực tiếp (camera phải có loa). Camera ngoài đường thì để tắt."`)}
+          <label>Tên<input name="name" value="${esc(c.name)}" placeholder="Tên camera"></label>
+          <label>Vị trí<input name="location" value="${esc(c.location)}" placeholder="vd: cổng trước"></label>
+          <p class="hint src" title="${esc(c.source || "")}">Mã luồng <code>${esc(c.id)}</code> · ${c.source ? `nguồn <code>${esc(c.source)}</code>` : "không thấy nguồn trong go2rtc"} · ${fmtNum(c.sightings)} lượt biển số</p>
+          <div class="actions">
+            <button class="primary">Lưu</button>
+            <button type="button" data-source>Đổi link</button>
+            <button type="button" class="danger" data-delete>Xoá camera</button>
+          </div>
+        </div>
+      </details>
     </form>
   </div>`;
 }
@@ -880,7 +973,7 @@ function openCameraForm(cam) {
   $modalBody.innerHTML = `
     <div class="modal-head">
       <b>${edit ? `Đổi link · ${esc(cam.name)}` : "Thêm camera"}</b>
-      <button class="icon-btn" id="cf-close" aria-label="Đóng">×</button>
+      <button class="icon-btn" id="cf-close" aria-label="Đóng">${CLOSE}</button>
     </div>
     <form id="cf" class="zone-form cam-form" autocomplete="off">
       ${edit ? `<p class="hint" style="margin:0">Link hiện tại: <code>${esc(cam.source || "—")}</code></p>` : `
@@ -984,7 +1077,7 @@ function openCameraForm(cam) {
           name: f.elements.name.value.trim(), location: f.elements.location.value.trim(), source: source(),
           lpr_enabled: f.elements.lpr.checked, face_enabled: f.elements.face.checked,
         }) });
-        toast("Đã thêm camera. Worker bắt đầu xử lý trong khoảng 15 giây.");
+        toast("Đã thêm camera, bắt đầu xử lý sau khoảng 15 giây");
       }
       close();
       cameras = await api("/api/cameras");
@@ -1004,7 +1097,7 @@ async function openZoneEditor(cam, onClose) {
   $modalBody.innerHTML = `
     <div class="modal-head">
       <b>Vùng cảnh báo · ${esc(cam.name)}</b>
-      <button class="icon-btn" id="z-close" aria-label="Đóng">×</button>
+      <button class="icon-btn" id="z-close" aria-label="Đóng">${CLOSE}</button>
     </div>
     <div class="zone-editor">
       <div>
@@ -1055,7 +1148,7 @@ async function openZoneEditor(cam, onClose) {
       <button type="button" class="zone-item ${i === sel ? "active" : ""}" data-i="${i}">
         <i style="background:${zoneColor(i)}"></i><span>${esc(z.name)}</span>
         ${z.enabled ? "" : `<span class="badge">Tắt</span>`}
-      </button>`).join("") + `<button type="button" class="zone-item ${sel < 0 ? "active" : ""}" data-i="-1">＋ Vùng mới</button>`;
+      </button>`).join("") + `<button type="button" class="zone-item ${sel < 0 ? "active" : ""}" data-i="-1">${icon("plus")}<span>Vùng mới</span></button>`;
     document.querySelectorAll(".zone-item").forEach((b) => (b.onclick = () => select(Number(b.dataset.i))));
     const z = sel >= 0 ? zones[sel] : { name: `Vùng ${zones.length + 1}`, classes: ["person"], start_time: "", end_time: "", cooldown: 60, notify: 1, enabled: 1 };
     const form = document.getElementById("z-form");
@@ -1100,7 +1193,7 @@ async function openZoneEditor(cam, onClose) {
         if (sel >= 0) zones[sel] = await api(`/api/zones/${zones[sel].id}`, { method: "PATCH", body: JSON.stringify(body) });
         else { zones.push(await api("/api/zones", { method: "POST", body: JSON.stringify({ ...body, camera: cam.id }) })); sel = zones.length - 1; }
         drawing = false;
-        toast("Đã lưu vùng. Worker áp dụng trong khoảng 15 giây.");
+        toast("Đã lưu vùng, có hiệu lực sau khoảng 15 giây");
         render();
       } catch (err) { toast(err.message); }
     };
@@ -1139,30 +1232,15 @@ async function openZoneEditor(cam, onClose) {
 // ---------- Cảnh báo ----------
 async function viewEvents() {
   const p = readParams();
-  const camOpts = cameras.map((c) => `<option value="${esc(c.id)}" ${p.camera === c.id ? "selected" : ""}>${esc(c.name)}</option>`).join("");
-  const kinds = [["", "Tất cả"], ["zone", "Vào vùng"], ["face", "Khuôn mặt"]];
-  const sorts = [["", "Mới nhất"], ["old", "Cũ nhất"], ["sim", "Giống nhất"]];
+  const kinds = [["", "Tất cả"], ["sent", "Đã gửi Telegram"], ["zone", "Vào vùng"], ["face", "Khuôn mặt"]];
   $view.innerHTML = `
-    <h1 class="det-title">Cảnh báo</h1>
-    <div class="stats compact ev-stats" id="stats"></div>
-    <form class="toolbar det-filters" id="filters">
-      <input type="search" name="q" class="search-q" value="${esc(p.q || "")}" placeholder="Tìm: áo đỏ, nữ, ô tô trắng, chó…" enterkeyhint="search">
-      <button type="button" class="filters-toggle" aria-expanded="false" aria-controls="filters-more">Bộ lọc</button>
-      <div class="filters-more" id="filters-more">
-        <select name="kind" aria-label="Loại cảnh báo">${kinds.map(([k, l]) => `<option value="${k}" ${p.kind === k ? "selected" : ""}>${l}</option>`).join("")}</select>
-        <select name="camera" aria-label="Camera"><option value="">Tất cả camera</option>${camOpts}</select>
-        ${filterDates(p)}
-        <select name="sort" title="Sắp xếp">${sorts.map(([k, l]) => `<option value="${k}" ${(p.sort || "") === k ? "selected" : ""}>${l}</option>`).join("")}</select>
-        <button class="primary" type="submit">Lọc</button>
-        <button type="button" id="clear">Xoá lọc</button>
-        <span class="grow"></span>
-        <label class="check"><input type="checkbox" id="auto" checked> Tự làm mới</label>
-      </div>
-    </form>
+    ${pageHead("Cảnh báo", "", `<p class="stat-line" id="stats"></p>`)}
+    ${filtersHtml(p, { placeholder: "Tìm: áo đỏ, nữ, ô tô trắng, chó…", sorts: [["", "Mới nhất trước"], ["old", "Cũ nhất trước"], ["sim", "Giống mô tả nhất trước"]],
+      kinds: chips("kind", kinds, kinds.some(([k]) => k === p.kind) ? p.kind : "", "Loại cảnh báo") })}
     <p class="hint" id="search-note" hidden></p>
     <div id="list"></div>`;
   const form = document.getElementById("filters");
-  const markFilters = collapsibleFilters(form, ["kind", "camera", "date_from", "date_to", "sort"]);
+  const markFilters = collapsibleFilters(form, ["date_from", "date_to", "sort"]);
   const note = document.getElementById("search-note");
   let offset = Number(p.offset || 0);
   // tìm theo mô tả: báo cách xếp và số ảnh còn đang được chuẩn bị (cảnh báo mới / dữ liệu cũ đang tính bù)
@@ -1195,11 +1273,9 @@ async function viewEvents() {
     await s;
   };
   const showStats = (stats, data) => {
-    document.getElementById("stats").innerHTML = [
-      ["Vùng hôm nay", stats ? stats.today_zone_events : "…"],
-      ["Mặt hôm nay", stats ? stats.today_face_events : "…"],
-      ["Kết quả lọc", data ? data.total : "…"],
-    ].map(([l, v]) => `<div class="stat"><div class="label">${l}</div><div class="value">${fmtNum(v)}</div></div>`).join("");
+    const el = document.getElementById("stats"), filtered = ["q", "kind", "camera", "date_from", "date_to"].some((k) => form[k].value);
+    if (el) el.innerHTML = `Hôm nay <b>${fmtNum(stats ? stats.today_zone_events + stats.today_face_events : "…")}</b> lượt`
+      + (filtered ? `<span> · khớp bộ lọc <b>${fmtNum(data ? data.total : "…")}</b></span>` : "");
   };
   const show = (data, f) => {
     const bySim = f.q.trim() && f.sort === "sim", old = f.sort === "old";
@@ -1208,7 +1284,7 @@ async function viewEvents() {
       list.innerHTML = `<div class="empty">${f.q.trim() ? "Không tìm thấy cảnh báo nào khớp mô tả." : "Chưa có cảnh báo nào. Vẽ vùng cảnh báo hoặc bật “Khuôn mặt” ở trang Camera."}</div>`;
       return;
     }
-    patchList(list, `<div class="grid">${data.items.map(eventCardHtml).join("")}</div>
+    patchList(list, `${bySim ? `<div class="grid">${data.items.map((e) => eventCardHtml(e, true)).join("")}</div>` : byDay(data.items, eventCardHtml, (e) => e.ts)}
       <div class="pager">
         <button ${offset === 0 ? "disabled" : ""} data-go="${offset - PAGE_SIZE}">${bySim ? "‹ Giống hơn" : old ? "‹ Cũ hơn" : "‹ Mới hơn"}</button>
         <span>${offset + 1}–${offset + data.items.length} / ${data.total}</span>
@@ -1217,36 +1293,37 @@ async function viewEvents() {
     list.querySelectorAll(".card").forEach((el, i) => (el.onclick = () => openEvent(data.items[i], () => load())));
     list.querySelectorAll("[data-go]").forEach((b) => (b.onclick = () => { offset = Math.max(0, Number(b.dataset.go)); load(); window.scrollTo(0, 0); }));
   };
-  form.onsubmit = (e) => { e.preventDefault(); offset = 0; showSearchNote(); load(); };
+  const apply = () => { offset = 0; showSearchNote(); load(); };
+  form.onsubmit = (e) => { e.preventDefault(); apply(); };
+  autoFilter(form, apply);
   const auto = document.getElementById("auto");
   // chỉ tự làm mới khi xem mới nhất trước; đang tìm theo mô tả thì không, để danh sách không nhảy chỗ
   refreshTimer = setInterval(() => {
     if (auto.checked && !$modal.open && offset === 0 && !form.q.value.trim() && !form.sort.value) load(true).catch(() => {});
   }, 10000);
-  form.sort.onchange = () => form.requestSubmit();
   document.getElementById("clear").onclick = () => {
-    for (const k of ["q", "kind", "camera", "date_from", "date_to", "sort"]) form[k].value = "";
-    form.requestSubmit();
+    clearFilters(form);
+    apply();
   };
   showSearchNote();
   await load();
 }
 
+const labelIcon = (label) => /người/i.test(label) ? "person" : /chó|mèo/i.test(label) ? "paw" : /xe máy|xe đạp/i.test(label) ? "bike" : "car";
 function eventBadge(e) {
-  if (e.kind === "zone") return `<span class="badge danger">⚠ ${esc(e.label)}</span>`;
-  return e.person_id ? `<span class="badge ok">${esc(e.label)}</span>` : `<span class="badge warn">Người lạ</span>`;
+  if (e.kind === "zone") return `<span class="what">${icon(labelIcon(e.label))}<span>${esc(e.label)}</span></span>`;
+  return `<span class="what ${e.person_id ? "" : "stranger"}">${icon("face")}<span>${e.person_id ? esc(e.label) : "Người lạ"}</span></span>`;
 }
 
-function eventCardHtml(e) {
-  const dur = e.last_seen - e.ts;
+function eventCardHtml(e, withDate = false) {
   return `<div class="card" data-key="${e.id}"${TV ? ` tabindex="0"` : ""}>
     <div class="thumb">
       <img class="frame" loading="lazy" decoding="async" src="${thumb(e.frame_img)}" alt="">
       <img class="crop ${e.kind === "face" ? "face" : ""}" loading="lazy" src="${img(e.img)}" alt="">
     </div>
     <div class="body">
-      <div class="row">${eventBadge(e)}${e.notified ? `<span class="badge accent" title="Đã gửi Telegram">Telegram</span>` : e.note ? `<span class="badge" title="${esc(e.note)}">Không gửi</span>` : ""}</div>
-      <div class="meta"><b>${esc(e.camera_name || e.camera)}</b>${e.zone_name ? ` · vùng ${esc(e.zone_name)}` : e.kind === "zone" ? " · toàn khung hình" : ""} · ${fmtTime(e.ts)}${dur >= 60 ? `–${fmtTime(e.last_seen)}` : ""} · ${fmtDate(e.ts)}</div>
+      <div class="row">${eventBadge(e)}<time>${withDate === true ? `${fmtDate(e.ts).slice(0, 5)} ` : ""}${fmtTime(e.ts)}</time></div>
+      <div class="meta"><span>${esc(e.camera_name || e.camera)}${e.zone_name && e.zone_name !== e.camera_name ? ` · ${esc(e.zone_name)}` : ""}</span>${e.notified ? `<span class="sent" title="Đã gửi Telegram">${icon("sent")}</span>` : ""}</div>
     </div>
   </div>`;
 }
@@ -1257,7 +1334,7 @@ async function openEvent(e, onChange) {
   $modalBody.innerHTML = `
     <div class="modal-head">
       <span>${eventBadge(e)}</span>
-      <button class="icon-btn" id="m-close" aria-label="Đóng">×</button>
+      <button class="icon-btn" id="m-close" aria-label="Đóng">${CLOSE}</button>
     </div>
     <div class="modal-content">
       <div><img class="frame" src="${img(e.frame_img)}" alt="Ảnh toàn cảnh"></div>
@@ -1316,12 +1393,10 @@ async function viewPeople() {
   const p = readParams();
   const [people, unknown] = await Promise.all([api("/api/people"), api("/api/events?unknown=true&limit=36")]);
   $view.innerHTML = `
-    <h1>Khuôn mặt</h1>
-    <form class="toolbar" id="add">
+    ${pageHead("Khuôn mặt")}
+    <form class="inline-form" id="add">
       <input name="pname" placeholder="Tên người quen, vd: Bố" required>
       <button class="primary">Thêm người</button>
-      <span class="grow"></span>
-      <span class="sub" style="margin:0">Bật “Khuôn mặt” cho camera ở trang Camera</span>
     </form>
     <div id="people">${people.length ? `<div class="people-grid">${people.map((pp) => `
       <div class="person" data-id="${pp.id}">
@@ -1331,8 +1406,8 @@ async function viewPeople() {
           <div class="meta">${pp.faces} ảnh mẫu${pp.faces < 3 ? ` <span class="badge warn">nên thêm ảnh</span>` : ""}</div>
           <div class="meta">${pp.last_seen ? `thấy ${ago(pp.last_seen)} · ${pp.events} lần` : "chưa thấy lần nào"}</div>
         </div>
-      </div>`).join("")}</div>` : `<div class="empty">Chưa có người quen nào.</div>`}</div>
-    <div class="panel" style="margin-top:16px">
+      </div>`).join("")}</div>` : `<div class="empty">Chưa có người quen nào. Thêm người, rồi bật “Khuôn mặt” cho camera ở trang Camera.</div>`}</div>
+    <div class="panel">
       <h2>Người lạ gần đây</h2>
       ${unknown.items.length ? `<div class="face-strip">${unknown.items.map((e, i) => `
         <button type="button" class="face-tile" data-i="${i}" title="${esc(camName(e.camera))} · ${fmtDateTime(e.ts)}">
@@ -1359,14 +1434,14 @@ async function openPerson(pid) {
   $modalBody.innerHTML = `
     <div class="modal-head">
       <b>${esc(pp.name)}</b>
-      <button class="icon-btn" id="m-close" aria-label="Đóng">×</button>
+      <button class="icon-btn" id="m-close" aria-label="Đóng">${CLOSE}</button>
     </div>
     <div class="person-modal">
       <section>
         <h2>Ảnh mẫu (${faces.length})</h2>
         <div class="face-strip">${faces.map((f) => `
-          <div class="face-tile"><img src="${img(f.img)}" alt=""><button type="button" class="x" data-del="${f.id}" aria-label="Xoá ảnh">×</button></div>`).join("")}
-          <label class="face-tile add"><input type="file" accept="image/*" multiple hidden id="m-upload"><span>＋<br>Thêm ảnh</span></label>
+          <div class="face-tile"><img src="${img(f.img)}" alt=""><button type="button" class="x" data-del="${f.id}" aria-label="Xoá ảnh">${CLOSE}</button></div>`).join("")}
+          <label class="face-tile add"><input type="file" accept="image/*" multiple hidden id="m-upload"><span>${icon("plus")}Thêm ảnh</span></label>
         </div>
         <p class="hint">Mỗi ảnh nên có một khuôn mặt rõ. Nếu ảnh có nhiều người, hệ thống lấy mặt lớn nhất.</p>
       </section>
@@ -1479,7 +1554,7 @@ async function loadSessions() {
       <div><b>${esc(deviceName(x.agent))}</b>${x.current ? ` <span class="badge ok">Thiết bị này</span>` : ""}
         <div class="hint" style="margin:0">${x.username !== me?.username ? `<b>${esc(x.username)}</b> · ` : ""}${x.location ? `${esc(x.location)} · ` : ""}${esc(x.ip)} · mở lần cuối ${esc(ago(x.last_seen))} · đăng nhập ${esc(fmtDate(x.created_at))}</div></div>
       <div class="session-actions">
-        <button type="button" class="${x.current ? "" : "danger"}" data-sid="${esc(x.id)}" data-current="${x.current ? 1 : ""}">Đăng xuất</button>
+        <button type="button" data-sid="${esc(x.id)}" data-current="${x.current ? 1 : ""}">Đăng xuất</button>
         ${canLock(x) ? `<button type="button" class="danger" data-lock="${x.user_id}" data-name="${esc(x.username)}">Khoá tài khoản</button>` : ""}
       </div>
     </div>`).join("") || `<span class="hint">Không có phiên nào.</span>`;
@@ -1604,7 +1679,8 @@ async function viewSettings() {
   const features = (c) => [c.lpr_enabled && "Biển số", c.face_enabled && "Khuôn mặt", c.zones && `${c.zones} vùng`].filter(Boolean);
 
   $view.innerHTML = `
-    <h1>Cài đặt</h1>
+    ${pageHead("Cài đặt")}
+    <nav class="set-nav" id="set-nav" aria-label="Mục cài đặt"></nav>
     <form id="settings">
       <div class="panel settings">
         <h2>Gửi Telegram theo từng camera</h2>
@@ -1753,6 +1829,7 @@ async function viewSettings() {
       <div class="save-bar"><button class="primary">Lưu cài đặt</button></div>
     </form>`;
   loadSessions();
+  settingsNav();
 
   const form = document.getElementById("settings");
   form.querySelectorAll("[data-mode]").forEach((cb) => (cb.onchange = () => cb.parentElement.querySelector("small")?.classList.toggle("warn", cb.checked)));
@@ -1846,6 +1923,24 @@ async function viewSettings() {
   });
 }
 
+// mục lục bên cạnh trang Cài đặt, lấy từ tiêu đề từng phần
+function settingsNav() {
+  const nav = document.getElementById("set-nav"), parts = [...document.querySelectorAll("#settings .panel")];
+  nav.innerHTML = parts.map((el, i) => `<button type="button" data-i="${i}">${el.querySelector("h2").textContent}</button>`).join("");
+  const links = [...nav.children];
+  links.forEach((b, i) => (b.onclick = () => parts[i].scrollIntoView({ behavior: "smooth", block: "start" })));
+  if (!window.IntersectionObserver) return;
+  const seenParts = new Set();
+  const io = new IntersectionObserver((list) => {
+    list.forEach((x) => seenParts[x.isIntersecting ? "add" : "delete"](x.target));
+    const on = parts.findIndex((el) => seenParts.has(el));
+    links.forEach((b, i) => b.classList.toggle("on", i === on));
+    // điện thoại: hàng mục lục cuộn ngang theo phần đang xem
+    if (on >= 0 && nav.scrollWidth > nav.clientWidth) nav.scrollLeft = links[on].offsetLeft - links[0].offsetLeft;
+  }, { rootMargin: "-90px 0px -50% 0px" });
+  parts.forEach((el) => io.observe(el));
+}
+
 // ---------- xem lại video ghi hình ----------
 // Video là các file 1 phút; thanh thời gian bên dưới vẽ cả ngày, kéo sang trái / phải để tua như app camera,
 // hết một file thì tự phát file kế tiếp.
@@ -1860,7 +1955,7 @@ const motionLevel = (m) => (m == null ? 0 : m >= 10 ? 3 : m >= 4 ? 2 : m >= 1.5 
 async function viewPlayback() {
   const p = readParams();
   if (!cameras.length) {
-    $view.innerHTML = `<h1>Xem lại</h1><div class="empty">Chưa có camera nào. Thêm camera ở trang <a href="#/cameras">Camera</a>.</div>`;
+    $view.innerHTML = `${pageHead("Xem lại")}<div class="empty">Chưa có camera nào. Thêm camera ở trang <a href="#/cameras">Camera</a>.</div>`;
     return;
   }
   // camera không bật ghi hình vẫn mở được ở đây để xem trực tiếp màn hình to (không có thanh thời gian)
@@ -1890,19 +1985,19 @@ async function viewPlayback() {
   let live = null, liveTimer = null;   // đang xem trực tiếp: { player }
 
   $view.innerHTML = `
-    <h1 class="pb-title">Xem lại</h1>
-    <div class="toolbar pb-bar">
-      ${prevPage ? `<button type="button" class="pb-return" id="pb-return" aria-label="Quay lại trang trước">‹</button>` : ""}
-      <select id="pb-cam" aria-label="Camera">${cameras.map((c) => `<option value="${esc(c.id)}" ${c.id === cam ? "selected" : ""}>${esc(c.name)}${c.record_enabled ? "" : " (chỉ trực tiếp)"}</option>`).join("")}</select>
-      <button type="button" id="pb-live" class="pb-live-btn" title="Xem trực tiếp luồng camera">Trực tiếp</button>
+    <header class="pb-bar">
+      ${prevPage ? `<button type="button" class="pb-return icon-btn" id="pb-return" aria-label="Quay lại trang trước">${icon("left")}</button>` : ""}
+      <h1 class="pb-cam"><select id="pb-cam" aria-label="Camera">${cameras.map((c) => `<option value="${esc(c.id)}" ${c.id === cam ? "selected" : ""}>${esc(c.name)}${c.record_enabled ? "" : " (chỉ trực tiếp)"}</option>`).join("")}</select></h1>
       <span class="pb-day">
-        <button type="button" id="pb-prev" aria-label="Ngày trước">‹</button>
-        <button type="button" id="pb-date" class="pb-date-btn" aria-label="Chọn ngày" aria-haspopup="dialog">${fmtDate(dayStartTs(date))}</button>
+        <button type="button" class="icon-btn" id="pb-prev" aria-label="Ngày trước">${icon("left")}</button>
+        <button type="button" id="pb-date" class="pb-date-btn" aria-label="Chọn ngày" aria-haspopup="dialog">${dayButton(date)}</button>
         <div class="pb-cal" id="pb-cal" role="dialog" aria-label="Chọn ngày" hidden></div>
-        <button type="button" id="pb-next" aria-label="Ngày sau">›</button>
+        <button type="button" class="icon-btn" id="pb-next" aria-label="Ngày sau">${icon("right")}</button>
       </span>
-    </div>
+      <button type="button" id="pb-live" class="pb-live-btn" title="Xem trực tiếp luồng camera" aria-label="Trực tiếp"><span class="long">Trực tiếp</span><span class="short">Live</span></button>
+    </header>
     <div class="pb" id="pb">
+      <div class="pb-main">
       <div class="pb-screen" id="pb-screen">
         <video class="on" playsinline muted preload="auto"></video>
         <video playsinline muted preload="auto"></video>
@@ -1912,23 +2007,25 @@ async function viewPlayback() {
         <div class="pb-msg" id="pb-msg"></div>
       </div>
       <div class="pb-controls">
-        <button type="button" id="pb-back" title="Lùi 10 giây">−10s</button>
-        <button type="button" id="pb-play" class="primary" aria-label="Phát / tạm dừng">▶</button>
-        <button type="button" id="pb-fwd" title="Tới 10 giây">+10s</button>
         <button type="button" id="pb-speed" title="Tốc độ phát">1×</button>
+        <button type="button" id="pb-snap" title="Chụp ảnh khung hình" aria-label="Chụp ảnh khung hình">${icon("photo")}</button>
         <span class="grow"></span>
-        <button type="button" id="pb-talk" class="pb-talk" title="Nói qua loa camera" hidden>🎙</button>
-        <button type="button" id="pb-snap" title="Chụp ảnh khung hình">📷</button>
-        <button type="button" id="pb-mute" title="Bật / tắt tiếng">🔇</button>
-        <a id="pb-dl" download title="Tải đoạn 1 phút đang xem"><button type="button">⤓</button></a>
-        <button type="button" id="pb-full" title="Toàn màn hình">⛶</button>
+        <button type="button" id="pb-back" title="Lùi 10 giây" aria-label="Lùi 10 giây">${icon("back10")}</button>
+        <button type="button" id="pb-play" class="primary" aria-label="Phát / tạm dừng">${icon("play")}</button>
+        <button type="button" id="pb-fwd" title="Tới 10 giây" aria-label="Tới 10 giây">${icon("fwd10")}</button>
+        <span class="grow"></span>
+        <button type="button" id="pb-talk" class="pb-talk" title="Nói qua loa camera" aria-label="Nói qua loa camera" hidden>${icon("mic")}</button>
+        <button type="button" id="pb-mute" title="Bật / tắt tiếng" aria-label="Bật / tắt tiếng">${icon("mute")}</button>
+        <a id="pb-dl" download title="Tải đoạn 1 phút đang xem"><button type="button" aria-label="Tải đoạn 1 phút đang xem">${icon("download")}</button></a>
+        <button type="button" id="pb-full" title="Toàn màn hình" aria-label="Toàn màn hình">${icon("expand")}</button>
       </div>
-      <div class="pb-timeline" id="pb-tl"><canvas></canvas><div class="pb-needle"></div>
+      <div class="pb-timeline" id="pb-tl" title="Cột cao = phút đó có nhiều chuyển động; vạch dưới = có video (tím: trên S3). Kéo để tua."><canvas></canvas><div class="pb-needle"></div>
         <button type="button" class="pb-zoom" id="pb-zoom" title="Độ dài thanh thời gian">2 giờ</button></div>
-      <p class="hint pb-norec">Camera này không bật ghi hình nên chỉ xem trực tiếp. Muốn xem lại thì vào trang <a href="#/cameras">Camera</a>, tick “Ghi hình” rồi bấm Lưu.</p>
+      <p class="hint pb-norec">Camera này không bật ghi hình nên chỉ xem trực tiếp. Muốn xem lại thì vào trang <a href="#/cameras">Camera</a>, bật “Ghi hình” rồi bấm Lưu.</p>
+      </div>
       <section class="pb-list">
         <div class="pb-list-head">
-          <button type="button" id="pb-list-back" class="ghost" hidden>‹ Các giờ</button>
+          <button type="button" id="pb-list-back" class="ghost" hidden>${icon("left")}<span>Các giờ</span></button>
           <h2 id="pb-list-title"></h2>
           <span class="grow"></span>
           ${me?.is_admin ? `<button type="button" id="pb-sel" class="ghost">Chọn để xoá</button>` : ""}
@@ -1981,7 +2078,7 @@ async function viewPlayback() {
   function draw() {
     const w = tl.clientWidth, h = tl.clientHeight, dpr = window.devicePixelRatio || 1;
     if (!w) return;
-    if (canvas.width !== Math.round(w * dpr)) { canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr); }
+    if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) { canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr); }
     const ctx = canvas.getContext("2d");
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
@@ -1991,21 +2088,22 @@ async function viewPlayback() {
     const t0 = center - span / 2, k = w / span;
     const X = (t) => (t - t0) * k;
     // ngoài ngày đang xem: tô xám
-    ctx.fillStyle = color("--surface-2");
+    ctx.fillStyle = color("--bg");
     if (X(day0()) > 0) ctx.fillRect(0, 0, X(day0()), h);
     if (X(day0() + 86400) < w) ctx.fillRect(X(day0() + 86400), 0, w - X(day0() + 86400), h);
-    // khoảng có video: xanh = trên máy chủ, tím = đã chuyển lên S3
+    // dải mảnh: có video (tím = đã chuyển lên S3); cột bên trên: phút có chuyển động, càng cao càng nhiều
+    const base = h - 25;
     for (const [a, b, onS3] of ranges()) {
       if (b < t0 || a > t0 + span) continue;
-      ctx.fillStyle = color(onS3 ? "--lane-4" : "--accent");
-      ctx.fillRect(X(a), 8, Math.max(2, X(b) - X(a)), h - 34);
+      ctx.fillStyle = color(onS3 ? "--lane-4" : "--tl-rec");
+      ctx.fillRect(X(a), base, Math.max(2, X(b) - X(a)), 3);
     }
-    // phút có nhiều thay đổi: vạch cam / đỏ ở đáy dải video
     for (const s of segs) {
       const lv = motionLevel(s.m);
-      if (lv < 2 || s.t + s.d < t0 || s.t > t0 + span) continue;
-      ctx.fillStyle = color(lv === 3 ? "--danger" : "--warn");
-      ctx.fillRect(X(s.t), h - 33, Math.max(2, X(s.t + s.d) - X(s.t)), 7);
+      if (!lv || s.t + s.d < t0 || s.t > t0 + span) continue;
+      const wide = (X(s.t + s.d) - X(s.t)), tall = [0, 0.22, 0.55, 1][lv] * (base - 7);
+      ctx.fillStyle = color(["", "--tl-rec", "--tl-mid", "--tl-high"][lv]);
+      ctx.fillRect(X(s.t), base - 2 - tall, Math.max(1.5, wide - (wide > 4 ? 1.5 : 0)), tall);
     }
     // vạch chia và giờ
     const [minor, major] = span >= 86400 ? [3600, 3 * 3600] : span >= 7200 ? [600, 1800] : [60, 300];
@@ -2017,8 +2115,8 @@ async function viewPlayback() {
     for (let t = first; t <= t0 + span; t += minor) {
       const x = Math.round(X(t)) + 0.5, isMajor = Math.round(t - day0()) % major === 0;
       ctx.globalAlpha = isMajor ? 0.9 : 0.4;
-      ctx.beginPath(); ctx.moveTo(x, h - 24); ctx.lineTo(x, h - (isMajor ? 15 : 19)); ctx.stroke();
-      if (isMajor) ctx.fillText(fmtTime(t), x, h - 3);
+      ctx.beginPath(); ctx.moveTo(x, h - 19); ctx.lineTo(x, h - (isMajor ? 15 : 17)); ctx.stroke();
+      if (isMajor) ctx.fillText(fmtTime(t), x, h - 4);
     }
     ctx.globalAlpha = 1;
     $("pb-clock").textContent = live ? `Trực tiếp · ${fmtTimeSec(Date.now() / 1000)}`
@@ -2116,8 +2214,10 @@ async function viewPlayback() {
       return;
     }
     seek(segs[Number(b.dataset.i)].t, true);
-    const top = $("pb-screen").getBoundingClientRect().top;
-    if (top < 0 || top > innerHeight / 2) $("pb-screen").scrollIntoView({ behavior: "smooth", block: "start" });
+    // đầu trang dính trên cùng (điện thoại) che mất phần nằm dưới nó
+    const top = $("pb-screen").getBoundingClientRect().top, bar = document.querySelector(".pb-bar");
+    const under = getComputedStyle(bar).position === "sticky" ? bar.getBoundingClientRect().bottom : 0;
+    if (top < under - 1 || top > innerHeight / 2) $("pb-screen").scrollIntoView({ behavior: "smooth", block: "start" });
   };
   $("pb-list-back").onclick = () => { listHour = null; renderList(); };
 
@@ -2162,7 +2262,7 @@ async function viewPlayback() {
     selecting = false;
     picked.clear();
     setParams("#/playback", { camera: cam, date });
-    $("pb-date").textContent = fmtDate(dayStartTs(date));
+    $("pb-date").innerHTML = dayButton(date);
     $("pb-next").disabled = isToday();
     renderList();
   }
@@ -2449,7 +2549,7 @@ async function viewPlayback() {
       setTimeout(() => {
         if (!v.paused || v !== video || live || needTap) return;
         needTap = true;
-        showMsg("▶ Chạm vào đây để xem");
+        showMsg("Chạm vào đây để xem");
       }, 400);
     };
     v.play().catch((e) => {
@@ -2461,9 +2561,9 @@ async function viewPlayback() {
   function setMuted(m) {
     muted = m;
     for (const v of [...vids, liveV]) v.muted = m;
-    $("pb-mute").textContent = m ? "🔇" : "🔊";
+    setIcon($("pb-mute"), m ? "mute" : "sound");
   }
-  const syncPlayBtn = () => { $("pb-play").textContent = shown().paused ? "▶" : "❚❚"; };
+  const syncPlayBtn = () => { setIcon($("pb-play"), shown().paused ? "play" : "pause"); };
 
   // hình đang chạy thật thì không để dòng chữ hay vòng xoay nào che
   let lastT = 0;
@@ -2589,7 +2689,7 @@ async function viewPlayback() {
       if (!navigator.canShare({ files: [dlFile.file] })) return void window.open(url, "_blank");
       await navigator.share({ files: [dlFile.file] });
     } catch (err) {
-      if (err.name === "NotAllowedError") toast("Đã tải xong, bấm ⤓ lần nữa để lưu.");
+      if (err.name === "NotAllowedError") toast("Đã tải xong, bấm nút tải lần nữa để lưu.");
       else if (err.name !== "AbortError") toast(`Không tải được video: ${err.message}`);
     }
   };
@@ -2626,7 +2726,7 @@ async function viewPlayback() {
     pb.classList.toggle("immersive", on);
     pb.classList.remove("bare");
     document.documentElement.classList.toggle("pb-lock", on);
-    $("pb-full").textContent = on ? "✕" : "⛶";
+    setIcon($("pb-full"), on ? "shrink" : "expand");
     $("pb-full").title = on ? "Thoát toàn màn hình" : "Toàn màn hình";
     if (on && !auto && pb.requestFullscreen && !document.fullscreenElement) {
       pb.requestFullscreen().then(() => screen.orientation?.lock?.("landscape")).catch(() => {});
@@ -2712,7 +2812,7 @@ async function viewPlayback() {
     return calDays.map;
   };
   const closeCal = () => { cal.hidden = true; document.removeEventListener("pointerdown", calOutside, true); };
-  const calOutside = (e) => { if (!cal.contains(e.target) && e.target !== $("pb-date")) closeCal(); };
+  const calOutside = (e) => { if (!cal.contains(e.target) && !$("pb-date").contains(e.target)) closeCal(); };
   async function renderCal() {
     const map = await calData();
     const [y, m] = calMonth;
@@ -2729,12 +2829,13 @@ async function viewPlayback() {
     const thisMonth = y === new Date().getFullYear() && m === new Date().getMonth();
     cal.innerHTML = `
       <div class="pb-cal-head">
-        <button type="button" data-step="-1" aria-label="Tháng trước">‹</button>
+        <button type="button" data-step="-1" aria-label="Tháng trước">${icon("left")}</button>
         <b>Tháng ${m + 1}/${y}</b>
-        <button type="button" data-step="1" aria-label="Tháng sau" ${thisMonth ? "disabled" : ""}>›</button>
+        <button type="button" data-step="1" aria-label="Tháng sau" ${thisMonth ? "disabled" : ""}>${icon("right")}</button>
       </div>
       <div class="pb-cal-grid">${["T2", "T3", "T4", "T5", "T6", "T7", "CN"].map((w) => `<small>${w}</small>`).join("")}${cells.join("")}</div>
-      <div class="pb-cal-foot"><span><i class="dot"></i>Có video <i class="dot s3"></i>Có trên S3</span><button type="button" data-today>Hôm nay</button></div>`;
+      <div class="pb-cal-foot"><span><i class="dot"></i>Có video <i class="dot s3"></i>Có trên S3</span><button type="button" data-today>Hôm nay</button></div>
+      <div class="pb-cal-days"><button type="button" data-day="-1">${icon("left")}<span>Ngày trước</span></button><button type="button" data-day="1" ${isToday() ? "disabled" : ""}><span>Ngày sau</span>${icon("right")}</button></div>`;
   }
   cal.onclick = (e) => {
     const b = e.target.closest("button");
@@ -2744,7 +2845,7 @@ async function viewPlayback() {
       calMonth = [d.getFullYear(), d.getMonth()];
       return renderCal();
     }
-    const d = b.dataset.today != null ? isoDate(new Date()) : b.dataset.date;
+    const d = b.dataset.today != null ? isoDate(new Date()) : b.dataset.day ? shiftDate(date, Number(b.dataset.day)) : b.dataset.date;
     closeCal();
     if (d && d !== date) { pos = null; changeDay(d); }
   };
@@ -2909,7 +3010,7 @@ async function viewPlayback() {
       let m = {};
       try { m = JSON.parse(e.data); } catch {}
       if (talk !== T) return;
-      if (m.type === "ready") { setTalkBtn("on"); toast("Đang nói qua loa camera. Bấm 🎙 lần nữa để tắt micro."); }
+      if (m.type === "ready") { setTalkBtn("on"); toast("Đang nói qua loa camera. Bấm nút micro lần nữa để tắt."); }
       else if (m.type === "error") { stopTalk(); toast(m.msg); }
     };
     ws.onclose = () => { if (talk === T) { stopTalk(); toast("Đã ngắt nói qua loa camera."); } };
@@ -3184,7 +3285,7 @@ function playLiveOnce(v, cam, { onMsg = () => {}, play, quality = "", wait = 25 
 // ---------- Xem: trực tiếp nhiều camera cùng lúc ----------
 async function viewLive() {
   if (!cameras.length) {
-    $view.innerHTML = `<h1>Xem</h1><div class="empty">Chưa có camera nào. Thêm camera ở trang <a href="#/cameras">Camera</a>.</div>`;
+    $view.innerHTML = `${pageHead("Xem")}<div class="empty">Chưa có camera nào. Thêm camera ở trang <a href="#/cameras">Camera</a>.</div>`;
     return;
   }
   const canFull = !!document.documentElement.requestFullscreen;
@@ -3195,24 +3296,28 @@ async function viewLive() {
   if (!LAYOUTS[layout]) layout = 0;
   let page = 0;
   $view.innerHTML = `
-    <div class="head-row live-head"><h1>Xem trực tiếp</h1><div class="head-actions">
+    ${pageHead("Xem", `
       ${cameras.length > 2 ? `<div class="live-layout" role="group" aria-label="Bố cục">${[[0, "Tự động"], [2, "2"], [4, "4"], [6, "6"]].map(([n, t]) =>
         `<button type="button" data-layout="${n}"${n ? ` aria-label="${n} camera"` : ""}>${t}</button>`).join("")}</div>` : ""}
-      <span class="live-pages" hidden><button type="button" data-page="-1" aria-label="Trang trước">‹</button><span></span><button type="button" data-page="1" aria-label="Trang sau">›</button></span>
-      ${cameras.length > 1 && !me?.open && !TV ? `<button type="button" id="live-sort">↕ Sắp xếp</button>` : ""}${APP ? `<button type="button" id="live-pip">⧉ Thu nhỏ góc màn hình</button>` : ""}${canFull || APP ? `<button type="button" id="live-full">⛶ Toàn màn hình</button>` : ""}<button type="button" id="live-all">▶ Phát tất cả</button></div></div>
+      <span class="live-pages" hidden><button type="button" class="icon-btn" data-page="-1" aria-label="Trang trước">${icon("left")}</button><span></span><button type="button" class="icon-btn" data-page="1" aria-label="Trang sau">${icon("right")}</button></span>
+      ${cameras.length > 1 && !me?.open && !TV ? `<button type="button" class="icon-btn" id="live-sort" title="Sắp xếp camera" aria-label="Sắp xếp camera">${icon("sort")}</button>` : ""}
+      ${APP ? `<button type="button" id="live-pip">${icon("pip")}<span>Thu nhỏ góc màn hình</span></button>` : ""}
+      ${canFull || APP ? `<button type="button" class="${TV ? "" : "icon-btn"}" id="live-full" title="Toàn màn hình" aria-label="Toàn màn hình">${icon("expand")}${TV ? "<span>Toàn màn hình</span>" : ""}</button>` : ""}
+      <button type="button" class="primary" id="live-all"></button>`)}
     <div class="live-grid">${cameras.map((c) => `
       <article class="live-tile" data-cam="${esc(c.id)}"${TV ? ` tabindex="0" aria-label="${esc(c.name)}"` : ""}>
         <video playsinline muted></video>
         ${ONE_VIDEO ? `<img class="live-still" alt="" hidden>` : ""}
         <div class="live-msg"></div>
-        <button type="button" class="live-play" aria-label="Xem trực tiếp ${esc(c.name)}"${TV ? ` tabindex="-1"` : ""}>▶</button>
-        <header>
+        <span class="live-age"></span>
+        <footer>
           <div class="live-name"><b>${esc(c.name)}</b>${c.location ? `<small>${esc(c.location)}</small>` : ""}</div>
-          <a class="live-open" href="#/playback?camera=${encodeURIComponent(c.id)}&live=1"${TV ? ` tabindex="-1"` : ""}>Mở ›</a>
-        </header>
-        <button type="button" class="live-stop" aria-label="Dừng"${TV ? ` tabindex="-1"` : ""}>■</button>
-        <button type="button" class="live-snap" aria-label="Chụp ảnh ${esc(c.name)}" title="Chụp ảnh"${TV ? ` tabindex="-1"` : ""}>📷</button>
-        <span class="live-sound" hidden>🔊</span>
+          <button type="button" class="live-sound" aria-label="Bật / tắt tiếng ${esc(c.name)}" title="Tiếng"${TV ? ` tabindex="-1"` : ""}>${icon("mute")}</button>
+          <button type="button" class="live-snap" aria-label="Chụp ảnh ${esc(c.name)}" title="Chụp ảnh"${TV ? ` tabindex="-1"` : ""}>${icon("photo")}</button>
+          <button type="button" class="live-stop" aria-label="Dừng ${esc(c.name)}" title="Dừng"${TV ? ` tabindex="-1"` : ""}>${icon("stop")}</button>
+          <button type="button" class="live-play" aria-label="Xem trực tiếp ${esc(c.name)}" title="Phát tại chỗ"${TV ? ` tabindex="-1"` : ""}>${icon("play")}</button>
+          <a class="live-open" href="#/playback?camera=${encodeURIComponent(c.id)}&live=1" aria-label="Mở ${esc(c.name)}" title="Mở camera, xem lại"${TV ? ` tabindex="-1"` : ""}>${icon("open")}</a>
+        </footer>
       </article>`).join("")}</div>`;
 
   const grid = $view.querySelector(".live-grid");
@@ -3228,14 +3333,15 @@ async function viewLive() {
     try { wake = await navigator.wakeLock.request("screen"); wake.onrelease = () => (wake = null); } catch {}
   };
   const syncAll = () => {
-    allBtn.textContent = players.size ? "■ Dừng tất cả" : "▶ Phát tất cả";
+    setIcon(allBtn, players.size ? "stop" : "play", players.size ? "Dừng tất cả" : "Phát tất cả");
     if (players.size) keepAwake(); else wake?.release().catch(() => {});
   };
+  syncAll();
   // chỉ một camera có tiếng một lúc; null = tắt hết
   const setSound = (tile) => tiles.forEach((t) => {
     const has = t === tile;
     t.classList.toggle("sound", has);
-    t.querySelector(".live-sound").hidden = !has;
+    setIcon(t.querySelector(".live-sound"), has ? "sound" : "mute");
     t.querySelector("video").muted = !has;
   });
   const start = (tile) => {
@@ -3257,7 +3363,7 @@ async function viewLive() {
     players.delete(tile);
     tile.classList.remove("playing", "sound");
     tile.querySelector(".live-msg").textContent = "";
-    tile.querySelector(".live-sound").hidden = true;
+    setIcon(tile.querySelector(".live-sound"), "mute");
     if (zoomed === tile) zoom(null);
     syncAll();
   };
@@ -3371,7 +3477,7 @@ async function viewLive() {
   if (fullBtn) fullBtn.onclick = () => APP ? appFull(true)
     : (document.fullscreenElement ? document.exitFullscreen() : grid.requestFullscreen()).catch(() => {});
   const onFull = () => {
-    if (fullBtn) fullBtn.textContent = document.fullscreenElement ? "✕ Thoát toàn màn hình" : "⛶ Toàn màn hình";
+    if (fullBtn) setIcon(fullBtn, document.fullscreenElement ? "shrink" : "expand", TV ? (document.fullscreenElement ? "Thoát toàn màn hình" : "Toàn màn hình") : "");
     fit();
     if (TV && isFull() && !grid.contains(document.activeElement)) (zoomed || onPage()[0])?.focus({ preventScroll: true });
   };
@@ -3390,13 +3496,14 @@ async function viewLive() {
   });
   tiles.forEach((tile) => {
     tile.querySelector(".live-play").onclick = () => start(tile);
+    tile.querySelector(".live-sound").onclick = () => setSound(tile.classList.contains("sound") ? null : tile);
     tile.querySelector(".live-stop").onclick = (e) => { e.stopPropagation(); stop(tile); };
     tile.querySelector(".live-snap").onclick = (e) => { e.stopPropagation(); saveSnapshot(tile.querySelector("video"), tile.dataset.cam); };
     tile.onclick = (e) => {
       if (e.target.closest("a, button")) return;
       if (APP && zoomed === tile) return appCall("pip", tile.dataset.cam);  // app TV: OK lần nữa = thu vào góc
       if (TV) return zoom(zoomed === tile ? null : tile);
-      if (!players.has(tile)) return;
+      if (!players.has(tile)) return start(tile);
       if (!players.get(tile).ok()) return start(tile);  // lỗi / mất kết nối: chạm để thử lại
       setSound(tile.classList.contains("sound") ? null : tile);
     };
@@ -3463,14 +3570,32 @@ async function viewLive() {
     }
   };
   document.addEventListener("keydown", onKey);
-  // ảnh xem trước: khung cuối đã ghi của hôm nay (camera có ghi hình)
+  // ảnh xem trước khi chưa phát: khung hình máy chủ đang giữ sẵn (mới vài giây, làm mới 30 giây một lần);
+  // camera không giữ sẵn hình thì lấy ảnh phút cuối đã ghi
   const today = isoDate(new Date());
-  tiles.forEach(async (tile) => {
-    if (!cameras.find((c) => c.id === tile.dataset.cam)?.record_enabled) return;
-    const segs = await api(`/api/recordings/${encodeURIComponent(tile.dataset.cam)}/${today}`).catch(() => []);
+  const loadPoster = async (tile) => {
+    if (players.has(tile) || tile.classList.contains("off")) return;
+    const id = encodeURIComponent(tile.dataset.cam), v = tile.querySelector("video"), age = tile.querySelector(".live-age");
+    const r = await fetch(`/api/live/${id}/poster`).catch(() => null);
+    if (!document.body.contains(tile)) return;
+    if (r?.ok) {
+      const url = URL.createObjectURL(await r.blob()), old = tile.poster;
+      const im = new Image();
+      im.onload = () => { v.poster = tile.poster = url; if (old) URL.revokeObjectURL(old); };
+      im.src = url;
+      age.textContent = fmtTimeSec(Number(r.headers.get("X-At")) || Date.now() / 1000);
+      return;
+    }
+    if (v.poster || !cameras.find((c) => c.id === tile.dataset.cam)?.record_enabled) return;
+    const segs = await api(`/api/recordings/${id}/${today}`).catch(() => []);
     const last = [...segs].reverse().find((x) => x.th);
-    if (last) tile.querySelector("video").poster = `/rec/${encodeURIComponent(tile.dataset.cam)}/${today}/${last.f.slice(0, -4)}.jpg`;
-  });
+    if (last) { v.poster = `/rec/${id}/${today}/${last.f.slice(0, -4)}.jpg`; age.textContent = fmtTime(last.t); }
+  };
+  if (!TV) tiles.forEach(loadPoster);
+  if (!TV) refreshTimer = setInterval(() => {
+    if (document.hidden || $modal.open) return;
+    if (!isFull()) tiles.forEach(loadPoster);
+  }, 30000);
   // ẩn app / chuyển tab: ngắt luồng cho đỡ tốn mạng, mở lại thì phát tiếp các ô đang xem
   let resume = [];
   const onVis = () => {
@@ -3509,6 +3634,7 @@ async function viewLive() {
     if (document.fullscreenElement === grid) document.exitFullscreen().catch(() => {});
     wake?.release().catch(() => {});
     players.forEach((p) => p.stop());
+    tiles.forEach((t) => t.poster && URL.revokeObjectURL(t.poster));
   };
 }
 
@@ -3518,10 +3644,10 @@ function openCameraOrder() {
   $modalBody.innerHTML = `
     <div class="modal-head">
       <b>Sắp xếp camera</b>
-      <button class="icon-btn" id="co-close" aria-label="Đóng">×</button>
+      <button class="icon-btn" id="co-close" aria-label="Đóng">${CLOSE}</button>
     </div>
     <form id="co-form" class="zone-form cam-form">
-      <p class="hint" style="margin:0">Kéo <b>⠿</b> để đổi chỗ. Thứ tự chỉ áp dụng cho tài khoản của bạn.</p>
+      <p class="hint" style="margin:0">Kéo một dòng để đổi chỗ. Thứ tự chỉ áp dụng cho tài khoản của bạn.</p>
       <div class="cam-order" id="co-list"></div>
       <div class="actions">
         <button class="primary">Lưu</button>
@@ -3531,14 +3657,14 @@ function openCameraOrder() {
   const list = document.getElementById("co-list");
   const render = () => {
     list.innerHTML = order.map((id, i) => `<div class="cam-order-row" data-id="${esc(id)}">
-        <span class="drag-handle" aria-hidden="true">⠿</span>
+        <span class="drag-handle" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24"><path d="M5 9h14M5 15h14"/></svg></span>
         <b>${i + 1}. ${esc(camName(id))}</b>
-        <button type="button" data-move="top" data-i="${i}" ${i ? "" : "disabled"} aria-label="Đưa ${esc(camName(id))} lên đầu">⤒</button>
-        <button type="button" data-move="up" data-i="${i}" ${i ? "" : "disabled"} aria-label="Đưa ${esc(camName(id))} lên">▲</button>
-        <button type="button" data-move="down" data-i="${i}" ${i < order.length - 1 ? "" : "disabled"} aria-label="Đưa ${esc(camName(id))} xuống">▼</button>
+        <button type="button" data-move="top" data-i="${i}" ${i ? "" : "disabled"} aria-label="Đưa ${esc(camName(id))} lên đầu"><svg class="ic" viewBox="0 0 24 24"><path d="M6 5h12M12 20V9M7.5 13 12 8.5l4.5 4.5"/></svg></button>
+        <button type="button" data-move="up" data-i="${i}" ${i ? "" : "disabled"} aria-label="Đưa ${esc(camName(id))} lên"><svg class="ic" viewBox="0 0 24 24"><path d="M12 19V6M7 11l5-5 5 5"/></svg></button>
+        <button type="button" data-move="down" data-i="${i}" ${i < order.length - 1 ? "" : "disabled"} aria-label="Đưa ${esc(camName(id))} xuống"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v13M7 13l5 5 5-5"/></svg></button>
       </div>`).join("");
   };
-  // kéo thả: nắm ⠿ (cảm ứng) hoặc cả dòng (chuột); dòng đang kéo đứng yên trong DOM, các dòng khác đổi chỗ quanh nó
+  // kéo thả: nắm tay cầm bên trái (cảm ứng) hoặc cả dòng (chuột); dòng đang kéo đứng yên trong DOM, các dòng khác đổi chỗ quanh nó
   let dragRow = null;
   list.onpointerdown = (e) => {
     const row = e.target.closest(".cam-order-row");
@@ -3598,13 +3724,13 @@ function openViewer(items, start = 0) {
       <div class="viewer-bar">
         <span class="viewer-count">${items.length > 1 ? `${i + 1}/${items.length}` : ""}</span>
         <span class="viewer-cap">${esc(it.caption || "")}</span>
-        <button type="button" class="icon-btn" data-vclose aria-label="Đóng">×</button>
+        <button type="button" class="icon-btn" data-vclose aria-label="Đóng">${CLOSE}</button>
       </div>
       <div class="viewer-stage ${it.pair ? "pair" : ""}">${(it.pair || [it]).map((p) => `
         <figure><img src="${p.src}" alt="${esc(p.label || it.caption || "")}">${p.label ? `<figcaption>${esc(p.label)}</figcaption>` : ""}</figure>`).join("")}
       </div>
-      ${items.length > 1 ? `<button type="button" class="viewer-nav prev" data-vgo="-1" aria-label="Ảnh trước">‹</button>
-        <button type="button" class="viewer-nav next" data-vgo="1" aria-label="Ảnh sau">›</button>` : ""}`;
+      ${items.length > 1 ? `<button type="button" class="viewer-nav prev" data-vgo="-1" aria-label="Ảnh trước">${icon("left")}</button>
+        <button type="button" class="viewer-nav next" data-vgo="1" aria-label="Ảnh sau">${icon("right")}</button>` : ""}`;
     $viewer.querySelector("[data-vclose]").onclick = () => $viewer.close();
     $viewer.querySelectorAll("[data-vgo]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); go(Number(b.dataset.vgo)); }));
   }
@@ -3638,8 +3764,7 @@ $modalBody.addEventListener("click", (e) => {
 async function viewUsers() {
   const users = await api("/api/users");
   $view.innerHTML = `
-    <h1>Người dùng</h1>
-    <div class="toolbar"><button class="primary" type="button" id="u-add">Thêm người dùng</button></div>
+    ${pageHead("Người dùng", `<button class="primary" type="button" id="u-add">${icon("plus")}<span>Thêm người</span></button>`)}
     <div class="table-wrap"><table>
       <thead><tr><th>Tài khoản</th><th>Được mở</th><th>Camera</th><th>Dùng gần nhất</th></tr></thead>
       <tbody>${users.map((u) => `<tr data-uid="${u.id}">
@@ -3648,7 +3773,7 @@ async function viewUsers() {
         <td>${u.cameras.length ? u.cameras.map((c) => esc(camName(c))).join(", ") : "Tất cả"}</td>
         <td>${u.last_seen ? esc(ago(u.last_seen)) : "—"}</td></tr>`).join("")}</tbody>
     </table></div>
-    <div class="panel settings" style="margin-top:16px">
+    <div class="panel settings">
       <h2>Đang đăng nhập</h2>
       <p class="hint" style="margin:0 0 10px">Vị trí tính theo IP nên chỉ gần đúng, cỡ tỉnh/thành. Thấy thiết bị lạ thì đăng xuất thiết bị đó hoặc khoá tài khoản, rồi đổi mật khẩu trước khi mở khoá.</p>
       <div id="sessions" class="sessions"><span class="hint">Đang tải…</span></div>
@@ -3673,7 +3798,7 @@ function openUser(u) {
   $modalBody.innerHTML = `
     <div class="modal-head">
       <b>${edit ? esc(u.username) : "Thêm người dùng"}</b>
-      <button class="icon-btn" id="u-close" aria-label="Đóng">×</button>
+      <button class="icon-btn" id="u-close" aria-label="Đóng">${CLOSE}</button>
     </div>
     <form id="u-form" class="zone-form cam-form" autocomplete="off">
       ${edit ? "" : `<label>Tên đăng nhập<input name="username" required pattern="[A-Za-z0-9_.\\-]{2,32}" title="2–32 ký tự: chữ không dấu, số, . _ -" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="vd: bao-ve"></label>`}
@@ -3743,7 +3868,7 @@ function openPassword() {
   $modalBody.innerHTML = `
     <div class="modal-head">
       <b>Đổi mật khẩu · ${esc(me.username)}</b>
-      <button class="icon-btn" id="pw-close" aria-label="Đóng">×</button>
+      <button class="icon-btn" id="pw-close" aria-label="Đóng">${CLOSE}</button>
     </div>
     <form id="pw-form" class="zone-form cam-form">
       <input name="username" autocomplete="username" value="${esc(me.username)}" hidden>
@@ -3768,6 +3893,8 @@ function openPassword() {
 }
 
 // ---------- khung ứng dụng (PWA, menu Thêm, đăng xuất) ----------
+setTheme(theme());
+document.querySelectorAll("[data-theme-toggle]").forEach((b) => (b.onclick = () => setTheme(theme() === "light" ? "dark" : "light")));
 document.querySelectorAll("[data-account]").forEach((b) => (b.onclick = openPassword));
 document.querySelector("[data-more]").onclick = () => $sheet.showModal();
 $sheet.addEventListener("click", (e) => { if (e.target === $sheet) $sheet.close(); });  // chạm ra ngoài để đóng

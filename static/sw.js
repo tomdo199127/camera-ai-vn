@@ -1,7 +1,7 @@
 // Service worker: chỉ giữ "vỏ" ứng dụng để mở nhanh và mở được khi mạng chập chờn.
 // Dữ liệu (/api) và ảnh (/images) luôn lấy mới từ server, không cache.
-const CACHE = "camera-ai-v31";
-const SHELL = ["/", "/static/app.js", "/static/style.css", "/static/icons/icon-192.png"];
+const CACHE = "camera-ai-v40";
+const SHELL = ["/", "/static/app.js", "/static/style.css", "/static/icons/icon-192.png?v=3"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).catch(() => {}));

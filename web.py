@@ -1157,7 +1157,9 @@ def list_events(kind: str = "", camera: str = "", person_id: int | None = None, 
     """sort: "" / "new" mới nhất trước (mặc định), "old" cũ nhất trước, "sim" giống mô tả nhất trước (chỉ khi có q)."""
     start, end = day_range(date_from, date_to)
     where, args = ["e.ts >= ?", "e.ts < ?"], [start, end]
-    if kind:
+    if kind == "sent":  # đã gửi Telegram
+        where.append("e.notified = 1")
+    elif kind:
         where.append("e.kind = ?")
         args.append(kind)
     if camera:
@@ -2210,6 +2212,37 @@ def still_reader(cam: str, s: dict):
         with stills_lock:
             if stills.get(cam) is s:
                 del stills[cam]
+
+
+# Ảnh trang Xem khi chưa phát: giải mã khung khoá mới nhất LiveHub đang giữ trong bộ nhớ, không đụng tới camera hay ổ.
+POSTER_KEEP = 12
+posters: dict[str, tuple[float, bytes]] = {}  # camera -> (giờ của khung, ảnh)
+poster_locks: dict[str, threading.Lock] = {}
+
+
+@app.get("/api/live/{cam}/poster")
+def live_poster(cam: str):
+    check_cam(cam)
+    hub = hubs.get(cam)
+    if not hub:
+        raise HTTPException(404, "Camera này không giữ sẵn hình")
+    with poster_locks.setdefault(cam, threading.Lock()):
+        at, jpg = posters.get(cam, (0.0, b""))
+        init, parts = hub.init, hub.parts
+        if time.time() - at > POSTER_KEEP and init and parts:
+            key_at = time.time() - 0.2 * len(parts)  # mỗi mảnh 0,2 s, mảnh đầu là khung khoá
+            try:
+                out = subprocess.run(
+                    ["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-threads", "1", "-i", "pipe:0", "-an",
+                     "-frames:v", "1", "-vf", "scale=960:-2", "-c:v", "mjpeg", "-q:v", "5", "-f", "image2pipe", "pipe:1"],
+                    input=init + parts[0], capture_output=True, timeout=10).stdout
+            except (OSError, subprocess.TimeoutExpired):
+                out = b""
+            if out:
+                at, jpg = posters[cam] = (key_at, out)
+    if not jpg:
+        raise HTTPException(404, "Chưa có hình")
+    return Response(jpg, media_type="image/jpeg", headers={"Cache-Control": "no-store", "X-At": f"{at:.0f}"})
 
 
 @app.get("/api/live/{cam}/still")

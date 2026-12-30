@@ -1,30 +1,29 @@
 :root {
-  --bg: #f4f5f7;
-  --surface: #fff;
-  --border: #e2e4e9;
-  --text: #1b1d22;
-  --muted: #6b7180;
-  --accent: #2459d6;
-  --accent-soft: #e6edfc;
-  --danger: #c4312b;
-  --lightningcss-light: initial;
-  --lightningcss-dark: ;
-  color-scheme: light dark;
+  --lightningcss-light: ;
+  --lightningcss-dark: initial;
+  color-scheme: dark;
+  --bg: #0f1012;
+  --field: #212327;
+  --text: #f1f2f4;
+  --muted: #9a9ea6;
+  --accent: #4fd9c8;
+  --solid: #2dd4bf;
+  --solid-text: #05201c;
+  --danger: #ff5a50;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --lightningcss-light: ;
-    --lightningcss-dark: initial;
-    --bg: #111317;
-    --surface: #1a1d23;
-    --border: #2d323c;
-    --text: #e8eaee;
-    --muted: #9198a6;
-    --accent: #6b97ff;
-    --accent-soft: #1f2b45;
-    --danger: #ff6b63;
-  }
+:root[data-theme="light"] {
+  --lightningcss-light: initial;
+  --lightningcss-dark: ;
+  color-scheme: light;
+  --bg: #f6f6f7;
+  --field: #e9eaed;
+  --text: #15161a;
+  --muted: #646871;
+  --accent: #0c7068;
+  --solid: #0c7068;
+  --solid-text: #fff;
+  --danger: #c4312b;
 }
 
 * {
@@ -32,13 +31,13 @@
 }
 
 html, body {
+  background: var(--bg);
   height: 100%;
 }
 
 body {
-  background: var(--bg);
   color: var(--text);
-  padding: max(24px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom));
+  padding: max(24px, env(safe-area-inset-top)) 24px max(24px, env(safe-area-inset-bottom));
   justify-content: center;
   align-items: center;
   margin: 0;
@@ -47,59 +46,55 @@ body {
 }
 
 .login {
-  text-align: center;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 18px;
   width: 100%;
-  max-width: 380px;
-  padding: 32px 24px 28px;
-  box-shadow: 0 8px 30px #10182814;
+  max-width: 340px;
 }
 
 .logo {
-  border-radius: 18px;
-  margin: 0 auto 12px;
+  border-radius: 15px;
+  margin: 0 0 20px;
+  display: block;
 }
 
 h1 {
+  letter-spacing: -.3px;
   margin: 0;
-  font-size: 22px;
+  font-size: 26px;
+  font-weight: 650;
 }
 
 .sub {
   color: var(--muted);
-  margin: 4px 0 24px;
+  margin: 2px 0 28px;
 }
 
 form {
-  text-align: left;
-  grid-gap: 14px;gap: 14px;
+  grid-gap: 16px;gap: 16px;
   display: grid;
 }
 
 label {
+  color: var(--muted);
   grid-gap: 6px;gap: 6px;
   font-size: 14px;
-  font-weight: 500;
   display: grid;
 }
 
 input {
   font: inherit;
   color: var(--text);
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 10px;
+  background: var(--field);
+  border: 1px solid #0000;
+  border-radius: 12px;
   width: 100%;
-  min-height: 48px;
+  min-height: 50px;
   padding: 12px 14px;
   font-size: 16px;
 }
 
 input:focus {
-  outline: 3px solid var(--accent-soft);
   border-color: var(--accent);
+  outline: 0;
 }
 
 .pw {
@@ -113,31 +108,18 @@ input:focus {
 
 .eye {
   font: inherit;
-  color: var(--accent);
+  color: var(--muted);
   cursor: pointer;
   background: none;
   border: 0;
+  border-radius: 8px;
   padding: 0 10px;
   font-size: 13px;
+  font-weight: 550;
   position: absolute;
   top: 6px;
   bottom: 6px;
   right: 6px;
-}
-
-.check {
-  color: var(--muted);
-  align-items: center;
-  grid-gap: 10px;gap: 10px;
-  font-weight: 400;
-  display: flex;
-}
-
-.check input {
-  width: 20px;
-  height: 20px;
-  min-height: 0;
-  accent-color: var(--accent);
 }
 
 .error {
@@ -149,14 +131,19 @@ input:focus {
 
 .primary {
   font: inherit;
-  color: #fff;
-  background: var(--accent);
+  color: var(--solid-text);
+  background: var(--solid);
   cursor: pointer;
   border: 0;
-  border-radius: 10px;
+  border-radius: 12px;
   min-height: 50px;
   font-size: 16px;
   font-weight: 600;
+}
+
+button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .primary:disabled {

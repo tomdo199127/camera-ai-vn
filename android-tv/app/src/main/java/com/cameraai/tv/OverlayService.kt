@@ -79,15 +79,15 @@ class OverlayService : Service() {
         val label = TextView(this).apply {
             setTextColor(Color.WHITE)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-            setBackgroundColor(0x99000000.toInt())
-            setPadding(12, 4, 12, 4)
+            background = Ui.box(this@OverlayService, Ui.SCRIM, 99)
+            setPadding(20, 6, 20, 6)
         }
         val tip = TextView(this).apply {
             text = "Quay lại: tắt ô nhỏ"
-            setTextColor(0xFFFFB74D.toInt())
+            setTextColor(Color.WHITE)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-            setBackgroundColor(0xCC000000.toInt())
-            setPadding(16, 6, 16, 6)
+            background = Ui.box(this@OverlayService, 0xCC000000.toInt(), 99)
+            setPadding(24, 8, 24, 8)
         }
         hint = tip
         val box = object : FrameLayout(this) {
@@ -104,8 +104,8 @@ class OverlayService : Service() {
         }.apply {
             setBackgroundColor(Color.BLACK)
             addView(pv, FrameLayout.LayoutParams(-1, -1))
-            addView(label, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START))
-            addView(tip, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
+            addView(label, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START).apply { setMargins(12, 12, 0, 0) })
+            addView(tip, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = 12 })
             isFocusable = true
             isFocusableInTouchMode = true
         }

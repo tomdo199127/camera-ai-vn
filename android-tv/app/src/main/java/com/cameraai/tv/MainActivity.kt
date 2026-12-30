@@ -73,7 +73,7 @@ import kotlin.concurrent.thread
  * - Màn hình chính là giao diện web của máy chủ (chế độ app: chỉ Xem / Xem lại, Cảnh báo, Biển số), chạy trong WebView.
  * - Thu nhỏ góc màn hình (picture in picture): trang web báo camera đang xem qua cầu nối CameraApp; bấm Home hoặc nút
  *   "Thu nhỏ" thì app vào PiP và phát camera đó bằng ExoPlayer (luồng HLS của máy chủ), WebView tạm dừng.
- * - Kết nối thẳng IP trong mạng nhà, tự tìm máy chủ lần đầu, đổi được ở "⚙ Máy chủ".
+ * - Kết nối thẳng IP trong mạng nhà, tự tìm máy chủ lần đầu, đổi được ở nút Cài đặt.
  */
 class MainActivity : Activity() {
     private val ui = Handler(Looper.getMainLooper())
@@ -110,16 +110,16 @@ class MainActivity : Activity() {
 
     private fun dp(v: Int) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v.toFloat(), resources.displayMetrics).toInt()
 
-    /** Remote TV: viền cam quanh nút / lựa chọn đang đứng (giao diện mặc định gần như không thấy). */
+    /** Remote TV: viền xanh ngọc quanh nút / lựa chọn đang đứng (giao diện mặc định gần như không thấy). */
     private fun focusRing(v: View) {
         if (v is ViewGroup && v !is RadioGroup && !v.isFocusable) { for (i in 0 until v.childCount) focusRing(v.getChildAt(i)); return }
         if (v is ViewGroup) for (i in 0 until v.childCount) focusRing(v.getChildAt(i))
         if (!v.isFocusable || v is android.widget.ScrollView || v is EditText || Build.VERSION.SDK_INT < 23) return
         v.foreground = android.graphics.drawable.StateListDrawable().apply {
             addState(intArrayOf(android.R.attr.state_focused), android.graphics.drawable.GradientDrawable().apply {
-                setStroke(dp(3), 0xFFFF9800.toInt())
-                setColor(0x33FF9800)
-                cornerRadius = dp(8).toFloat()
+                setStroke(dp(3), if (v.tag == Ui.PRIMARY) Color.WHITE else Ui.FOCUS)
+                setColor(0x222DD4BF)
+                cornerRadius = dp(10).toFloat()
             })
         }
     }
@@ -140,8 +140,8 @@ class MainActivity : Activity() {
         pipLabel = TextView(this).apply {
             setTextColor(Color.WHITE)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-            setBackgroundColor(0x99000000.toInt())
-            setPadding(dp(6), dp(2), dp(6), dp(2))
+            background = Ui.box(this@MainActivity, Ui.SCRIM, 99)
+            setPadding(dp(8), dp(3), dp(8), dp(3))
             visibility = View.GONE
         }
         root.addView(pipLabel, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START).apply { setMargins(dp(4), dp(4), 0, 0) })
@@ -154,12 +154,14 @@ class MainActivity : Activity() {
         errorBox = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setBackgroundColor(0xFF1A1D23.toInt())
+            setBackgroundColor(Ui.BG)
             visibility = View.GONE
             addView(errorText, LinearLayout.LayoutParams(-2, -2).apply { bottomMargin = dp(24) })
             val row = LinearLayout(this@MainActivity).apply { gravity = Gravity.CENTER }
-            row.addView(Button(this@MainActivity).apply { text = "Thử lại"; setOnClickListener { load() } })
-            row.addView(Button(this@MainActivity).apply { text = "Đổi máy chủ"; setOnClickListener { showSettings() } })
+            row.addView(Ui.button(Button(this@MainActivity), primary = true).apply { text = "Thử lại"; setOnClickListener { load() } })
+            row.addView(Ui.button(Button(this@MainActivity)).apply { text = "Đổi máy chủ"; setOnClickListener { showSettings() } },
+                LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(12) })
+            focusRing(row)
             addView(row)
         }
         root.addView(errorBox, FrameLayout.LayoutParams(-1, -1))
@@ -169,7 +171,7 @@ class MainActivity : Activity() {
 
     private fun setupWeb() {
         CookieManager.getInstance().setAcceptCookie(true)
-        web.setBackgroundColor(0xFF1A1D23.toInt())
+        web.setBackgroundColor(Ui.BG)
         web.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true
@@ -312,13 +314,21 @@ class MainActivity : Activity() {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
             isSingleLine = true
             imeOptions = EditorInfo.IME_ACTION_DONE
+            setTextColor(Ui.TEXT)
+            setHintTextColor(Ui.MUTED)
+            setPadding(dp(14), dp(11), dp(14), dp(11))
+            background = android.graphics.drawable.StateListDrawable().apply {
+                addState(intArrayOf(android.R.attr.state_focused), Ui.box(this@MainActivity, Ui.SURFACE_2, 10).apply { setStroke(dp(3), Ui.FOCUS) })
+                addState(intArrayOf(), Ui.box(this@MainActivity, Ui.SURFACE_2, 10))
+            }
         }
-        val status = TextView(this).apply { setPadding(0, dp(4), 0, 0) }
+        val status = TextView(this).apply { setPadding(0, dp(6), 0, 0) }
         fun heading(t: String) = TextView(this).apply {
             text = t
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
-            setTextColor(Color.WHITE)
-            setPadding(0, dp(16), 0, dp(4))
+            setTextColor(Ui.TEXT)
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            setPadding(0, dp(20), 0, dp(4))
         }
         fun choices(items: List<Pair<String, String>>, key: String, def: String, changed: () -> Unit = {}) = RadioGroup(this).apply {
             orientation = RadioGroup.HORIZONTAL
@@ -327,6 +337,7 @@ class MainActivity : Activity() {
                 addView(RadioButton(this@MainActivity).apply {
                     id = View.generateViewId()
                     text = label
+                    setTextColor(Ui.TEXT)
                     tag = v
                     isChecked = v == cur
                     setPadding(dp(4), 0, dp(16), 0)
@@ -335,7 +346,7 @@ class MainActivity : Activity() {
             setOnCheckedChangeListener { g, id -> prefs.edit().putString(key, g.findViewById<View>(id).tag as String).commit(); changed() }
         }
         val overlayNote = TextView(this)
-        val overlayBtn = Button(this).apply { text = "Cấp quyền \"Hiển thị trên ứng dụng khác\"" }
+        val overlayBtn = Ui.button(Button(this)).apply { text = "Cấp quyền \"Hiển thị trên ứng dụng khác\"" }
         fun refreshOverlay() {
             val ok = OverlayService.canShow(this)
             overlayNote.text = if (ok) "Đã có quyền hiển thị trên ứng dụng khác: ô nhỏ hiện đúng góc và cỡ đã chọn. Mở lại app để tắt ô nhỏ."
@@ -356,7 +367,7 @@ class MainActivity : Activity() {
             setPadding(pad, dp(4), pad, dp(8))
             addView(heading("Máy chủ"))
             addView(TextView(this@MainActivity).apply { text = "Địa chỉ IP và cổng của máy chủ trong mạng nhà. Bấm \"Tìm tự động\" để app tự dò." })
-            addView(input)
+            addView(input, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
             addView(status)
             if (!first) {
                 addView(heading("Ô camera nhỏ (chọn một camera, bấm OK lần nữa)"))
@@ -374,15 +385,15 @@ class MainActivity : Activity() {
                 addView(choices(listOf("tr" to "Trên phải", "tl" to "Trên trái", "br" to "Dưới phải", "bl" to "Dưới trái"), "alert_corner", "tr"))
                 addView(TextView(this@MainActivity).apply { text = "Cỡ ô báo"; setPadding(0, dp(8), 0, 0) })
                 addView(choices(listOf("s" to "Nhỏ", "m" to "Vừa", "l" to "Lớn"), "alert_size", "m"))
-                addView(Button(this@MainActivity).apply {
+                addView(Ui.button(Button(this@MainActivity)).apply {
                     text = "Thử ô báo (cảnh báo gần nhất)"
                     setOnClickListener {
                         if (!AlertService.enabled(this@MainActivity)) toast("Hãy chọn Bật trước")
                         else AlertService.sync(this@MainActivity, test = true)
                     }
-                })
+                }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(10) })
                 addView(overlayNote.apply { setPadding(0, dp(8), 0, 0) })
-                addView(overlayBtn)
+                addView(overlayBtn, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(10) })
             }
         }
         // Dialog tự dựng (không dùng nút của AlertDialog): trên TV 1080p nội dung dài làm AlertDialog ép mất hàng nút.
@@ -393,13 +404,13 @@ class MainActivity : Activity() {
             override fun onMeasure(w: Int, h: Int) =
                 super.onMeasure(w, View.MeasureSpec.makeMeasureSpec(maxScroll, View.MeasureSpec.AT_MOST))
         }.apply { addView(box); isFocusable = false }
-        val saveBtn = Button(this).apply { text = "Lưu" }
-        val findBtn = Button(this).apply { text = "Tìm tự động" }
-        val closeBtn = Button(this).apply { text = if (first && server == null) "Thoát" else "Đóng" }
+        val saveBtn = Ui.button(Button(this), primary = true).apply { text = "Lưu" }
+        val findBtn = Ui.button(Button(this)).apply { text = "Tìm tự động" }
+        val closeBtn = Ui.button(Button(this)).apply { text = if (first && server == null) "Thoát" else "Đóng" }
         val buttons = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.END
-            setPadding(pad, dp(8), pad, dp(12))
+            setPadding(pad, dp(12), pad, dp(16))
             addView(findBtn)
             addView(View(this@MainActivity), LinearLayout.LayoutParams(0, 1, 1f))
             addView(closeBtn)
@@ -408,14 +419,16 @@ class MainActivity : Activity() {
         dlg.setContentView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             addView(TextView(this@MainActivity).apply {
-                text = "Cài đặt Camera AI"
+                text = "Cài đặt"
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f)
-                setTextColor(Color.WHITE)
+                setTextColor(Ui.TEXT)
+                typeface = android.graphics.Typeface.DEFAULT_BOLD
                 setPadding(pad, dp(20), pad, dp(4))
             })
             addView(scroll, LinearLayout.LayoutParams(-1, -2))
             addView(buttons, LinearLayout.LayoutParams(-1, -2))
         })
+        dlg.window?.setBackgroundDrawable(Ui.box(this, Ui.SURFACE, 16, Ui.BORDER))
         dlg.window?.setLayout(minOf((resources.displayMetrics.widthPixels * 0.92).toInt(), dp(640)), -2)
         dlg.setCancelable(!(first && server == null))
         var force: String? = null

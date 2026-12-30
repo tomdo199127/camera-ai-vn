@@ -1,6 +1,6 @@
 (function() {
   "use strict";
-  var FIXES = { "gaps": [["", "form", "14px", "14px"], ["", "label", "6px", "6px"], ["", ".check", "10px", "10px"]], "ratios": [] };
+  var FIXES = { "gaps": [["", "form", "16px", "16px"], ["", "label", "6px", "6px"]], "ratios": [] };
   if (!Object.fromEntries) {
     Object.fromEntries = function(it) {
       var o = {};

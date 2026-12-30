@@ -12,7 +12,6 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.PixelFormat
-import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -225,6 +224,7 @@ class AlertService : Service() {
             setImageBitmap(b)
             scaleType = ImageView.ScaleType.CENTER_CROP
             setBackgroundColor(Color.BLACK)
+            Ui.round(this, 8)
             layoutParams = LinearLayout.LayoutParams(w, h).apply { marginEnd = pad }
         }
         crop?.let { images.addView(pic(it, minOf(h, maxOf(h / 2, h * it.width / maxOf(1, it.height))))) }
@@ -234,7 +234,7 @@ class AlertService : Service() {
             setPadding(0, pad, 0, 0)
             addView(TextView(this@AlertService).apply {
                 this.text = title
-                setTextColor(Color.WHITE)
+                setTextColor(Ui.TEXT)
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
                 setTypeface(typeface, android.graphics.Typeface.BOLD)
                 maxLines = 1
@@ -244,12 +244,12 @@ class AlertService : Service() {
                 orientation = LinearLayout.HORIZONTAL
                 addView(TextView(this@AlertService).apply {
                     this.text = sub
-                    setTextColor(0xFFCCCCCC.toInt())
+                    setTextColor(Ui.MUTED)
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
                 }, LinearLayout.LayoutParams(0, -2, 1f))
                 addView(TextView(this@AlertService).apply {
                     this.text = "OK: xem trực tiếp"
-                    setTextColor(0xFFFFB74D.toInt())
+                    setTextColor(Ui.ACCENT)
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
                 })
             })
@@ -266,11 +266,7 @@ class AlertService : Service() {
         }.apply {
             orientation = LinearLayout.VERTICAL
             setPadding(pad * 2, pad * 2, pad * 2, pad * 2)
-            background = GradientDrawable().apply {
-                setColor(0xE6181B21.toInt())
-                cornerRadius = dp(10).toFloat()
-                setStroke(dp(2), 0xFFFF9800.toInt())
-            }
+            background = Ui.box(this@AlertService, Ui.SURFACE, 14, Ui.BORDER)
             isFocusable = true
             isFocusableInTouchMode = true
             setOnClickListener { hidePopup(); OverlayService.start(this@AlertService, base, cam) }

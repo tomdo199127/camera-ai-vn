@@ -1,6 +1,6 @@
 (function() {
   "use strict";
-  var FIXES = { "gaps": [["", ".topbar", "24px", "24px"], ["", ".brand", "10px", "10px"], ["", ".topbar nav", "4px", "4px"], ["", ".stats", "12px", "12px"], ["", ".stats.compact", "8px", "8px"], ["", ".toolbar", "8px", "8px"], ["", "label.check", "6px", "6px"], ["", ".grid", "14px", "14px"], ["", ".card .row", "8px", "8px"], ["", ".pager", "12px", "12px"], ["", ".plate-head", "18px", "18px"], ["", ".plate-head .facts", "24px", "24px"], ["", ".daychart", "6px", "12px"], ["", ".legend", "14px", "14px"], ["", ".tl-item", "14px", "14px"], ["", ".cam-grid", "16px", "16px"], ["", ".cam .body", "8px", "8px"], ["", ".cam .body .row", "8px", "8px"], ["", ".cam .status", "6px", "6px"], ["", ".modal-content", "18px", "18px"], ["", ".modal-side", "12px", "12px"], ["", ".kv", "4px", "10px"], ["", ".edit-row", "6px", "6px"], ["", ".actions", "8px", "8px"], ["(max-width: 760px)", ".topbar", "10px", "10px"], ["", ".zone-editor", "18px", "18px"], ["", ".zone-side", "14px", "14px"], ["", ".zone-list", "4px", "4px"], ["", ".zone-item", "8px", "8px"], ["", ".zone-form", "10px", "10px"], ["", ".zone-form > label:not(.check)", "4px", "4px"], ["", ".zone-form fieldset", "6px", "6px"], ["", ".zone-form .row", "6px", "6px"], ["", ".cam .body .row.wrap", "6px", "14px"], ["", ".assign", "6px", "6px"], ["", ".people-grid", "12px", "12px"], ["", ".person", "12px", "12px"], ["", ".face-strip", "10px", "10px"], ["", ".face-tile", "4px", "4px"], ["", ".person-modal", "18px", "18px"], ["", ".steps", "6px", "6px"], ["", ".modes", "10px", "10px"], ["", ".mode-head", "12px", "12px"], ["", ".mode-body", "10px", "10px"], ["", ".mode-body .field", "4px", "4px"], ["", ".mode-body .wrap", "6px", "16px"], ["", ".mode-legend", "2px", "12px"], ["", ".matrix .feat", "4px", "4px"], ["", ".matrix .cell", "2px", "2px"], ["", ".zone-form .field", "4px", "4px"], ["", ".zone-form .wrap", "6px", "16px"], ["", ".visitor-grid", "12px", "12px"], ["", ".visitor .row", "6px", "6px"], ["", ".visit-list", "8px", "8px"], ["", ".visit", "12px", "12px"], ["", ".sugg-actions", "6px", "6px"], ["", ".viewer-bar", "12px", "12px"], ["", ".viewer-stage", "10px", "10px"], ["", ".viewer-stage figure", "8px", "8px"], ["", ".sessions", "8px", "8px"], ["", ".session", "12px", "12px"], ["", ".session-actions", "8px", "8px"], ["(max-width: 760px)", ".topbar", "8px", "8px"], ["(max-width: 760px)", ".toolbar", "6px", "6px"], ["(max-width: 760px)", ".grid", "10px", "10px"], ["(max-width: 760px)", ".card .row", "4px", "8px"], ["(max-width: 760px)", ".stats", "8px", "8px"], ["(max-width: 760px)", ".person-modal", "16px", "16px"], ["(max-width: 760px)", ".tabbar a, .tabbar button", "2px", "2px"], ["(max-width: 760px)", ".modal-content", "14px", "14px"], ["(max-width: 760px)", ".sheet", "2px", "2px"], ["", ".visit-btns", "4px", "4px"], ["", ".head-row", "12px", "12px"], ["", ".cf-fields", "10px", "10px"], ["", ".cf-fields label", "4px", "4px"], ["", ".cam-form details ul", "4px", "4px"], ["", ".cam .body .row.cam-actions", "8px", "8px"], ["", ".pb", "10px", "10px"], ["", ".pb-day", "4px", "4px"], ["", ".pb-cal-grid", "2px", "2px"], ["", ".pb-cal-foot", "8px", "8px"], ["", ".pb-controls", "6px", "6px"], ["", ".pb-list", "8px", "8px"], ["", ".pb-list-head", "6px", "6px"], ["", ".pb-selbar", "6px", "6px"], ["", ".pb-grid", "12px", "10px"], ["", ".pb-card", "4px", "4px"], ["(max-width: 760px)", ".pb-bar", "6px", "6px"], ["(max-width: 760px)", ".pb-controls", "4px", "4px"], ["(max-width: 760px)", ".pb-grid", "10px", "8px"], ["", ".head-actions", "8px", "8px"], ["", ".cam-order", "6px", "6px"], ["", ".cam-order-row", "6px", "6px"], ["", ".live-grid", "14px", "14px"], ["", ".live-tile header", "10px", "10px"], ["(max-width: 760px)", ".live-grid", "10px", "10px"], ["", ".live-grid:-webkit-full-screen", "4px", "4px"], ["", ".live-grid:fullscreen", "4px", "4px"], ["", ".live-pages", "6px", "6px"], ["", "html.app-full .live-grid", "4px", "4px"], ["", 'html.app #view:-webkit-any([data-page="detections"], [data-page="events"]) .grid', "10px", "10px"], ["", 'html.app #view[data-page="detections"] .grid, html.app #view[data-page="events"] .grid', "10px", "10px"], ["", ".ai-missed-cams", "4px", "14px"], ["(max-width: 760px)", ".det-stats", "6px", "6px"], ["(max-width: 760px)", ".det-filters", "6px", "6px"], ["(max-width: 760px)", ".det-filters.open .filters-more", "8px", "8px"], ["(max-width: 760px)", ".det-filters .det-date", "2px", "2px"], ["(max-width: 760px)", ".ev-stats", "6px", "6px"], ["", ".loading-box", "12px", "12px"]], "ratios": [["", ".card .thumb", 1.7777777777777777], ["", ".tl-item img.frame", 1.7777777777777777], ["", ".cam .snap", 1.7777777777777777], ["", ".card .thumb img.crop.face, .modal-side .crop.face", 1], ["", ".visitor img", 0.75], ["", ".pb-cal-grid button", 1], ["", ".pb-screen", 1.7777777777777777], ["", ".pb-thumb", 1.7777777777777777], ["", ".pb.immersive .pb-screen", 0], ["", ".live-tile", 1.7777777777777777]] };
+  var FIXES = { "gaps": [["", "button, .btn", "7px", "7px"], ["", "label.check", "8px", "8px"], ["", ".actions", "8px", "8px"], ["", ".edit-row", "6px", "6px"], ["", ".topbar", "20px", "20px"], ["", ".brand", "10px", "10px"], ["", ".mainnav", "2px", "2px"], ["", ".rail-foot", "4px", "4px"], ["(min-width: 761px)", "html:not(.tv):not(.app) .topbar", "0", "0"], ["(min-width: 761px)", "html:not(.tv):not(.app) .mainnav", "4px", "4px"], ["(min-width: 761px)", "html:not(.tv):not(.app) .mainnav a", "4px", "4px"], ["", ".page-head, .pb-bar", "12px", "12px"], ["", ".head-actions", "8px", "8px"], ["", ".filters", "12px", "12px"], ["", ".filter-bar", "8px", "8px"], ["", ".filters.open .filters-more", "14px", "14px"], ["", ".filters-more > label:not(.check)", "5px", "5px"], ["", ".chip-rows", "8px", "20px"], ["", ".chips", "6px", "6px"], ["", ".grid", "20px", "14px"], ["", ".card .row", "8px", "8px"], ["", ".card .meta", "8px", "8px"], ["", ".what", "6px", "6px"], ["", ".pager", "14px", "14px"], ["", ".inline-form", "8px", "8px"], ["", ".range label", "8px", "8px"], ["", ".plate-head", "14px", "24px"], ["", ".plate-head > span", "12px", "12px"], ["", ".plate-head .facts", "10px", "28px"], ["", ".daychart", "8px", "12px"], ["", ".legend", "6px", "16px"], ["", ".tl-item", "14px", "14px"], ["", ".cam-grid", "28px", "20px"], ["", ".cam .body", "10px", "10px"], ["", ".cam .status", "6px", "6px"], ["", ".cam-actions", "8px", "8px"], ["", ".cam-more summary", "8px", "8px"], ["", ".cam-fields", "12px", "12px"], ["", ".switch-row", "12px", "12px"], ["", ".cam-fields > label:not(.switch-row)", "5px", "5px"], ["", ".modal-head", "12px", "12px"], ["", ".modal-content", "22px", "22px"], ["", ".modal-side", "18px", "18px"], ["", ".kv", "7px", "12px"], ["", ".assign", "8px", "8px"], ["", ".zone-editor", "22px", "22px"], ["", ".zone-side", "18px", "18px"], ["", ".zone-list", "4px", "4px"], ["", ".zone-form", "14px", "14px"], ["", ".zone-form > label:not(.check)", "5px", "5px"], ["", ".zone-form .row", "8px", "8px"], ["", ".zone-form .row.wrap", "18px", "18px"], ["", ".zone-form .field", "8px", "8px"], ["", ".zone-form .wrap", "10px", "18px"], ["", ".people-grid", "6px", "6px"], ["", ".person", "14px", "14px"], ["", ".face-strip", "14px", "10px"], ["", ".face-tile", "6px", "6px"], ["", ".face-tile.add span", "4px", "4px"], ["", ".person-modal", "26px", "26px"], ["", ".set-nav", "6px", "6px"], ["(min-width: 1100px)", 'html:not(.tv) #view[data-page="settings"]', "0", "40px"], ["(min-width: 1100px)", "html:not(.tv) .set-nav", "2px", "2px"], ["", ".steps", "6px", "6px"], ["", ".mode-legend", "4px", "14px"], ["", ".matrix .feat", "4px", "4px"], ["", ".matrix .cell", "3px", "3px"], ["", ".ai-missed-cams", "8px", "16px"], ["", ".session", "12px", "12px"], ["", ".session-actions", "8px", "8px"], ["", ".viewer-bar", "12px", "12px"], ["", ".viewer-stage", "10px", "10px"], ["", ".viewer-stage figure", "8px", "8px"], ["", ".cf-fields", "12px", "12px"], ["", ".cf-fields label", "5px", "5px"], ["", ".cam-form details ul", "4px", "4px"], ["", ".cam-order-row", "2px", "2px"], ["", ".pb-day", "4px", "4px"], ["", ".pb-cal-grid", "2px", "2px"], ["", ".pb-cal-foot", "8px", "8px"], ["", ".pb", "20px", "20px"], ["", ".pb-main", "10px", "10px"], ["", ".pb-controls", "6px", "6px"], ["", ".pb-list", "10px", "10px"], ["", ".pb-list-head", "6px", "6px"], ["", ".pb-selbar", "6px", "6px"], ["", ".pb-grid", "14px", "10px"], ["", ".pb-card", "5px", "5px"], ["(min-width: 1100px)", ".pb:not(.live-only)", "24px", "24px"], ["", ".live-grid", "12px", "12px"], ["", ".live-tile footer", "6px", "6px"], ["", ".live-grid:-webkit-full-screen", "4px", "4px"], ["", ".live-grid:fullscreen", "4px", "4px"], ["", ".live-layout", "2px", "2px"], ["", ".live-pages", "6px", "6px"], ["(max-width: 760px)", ".filters", "10px", "10px"], ["(max-width: 760px)", ".chip-rows", "8px", "8px"], ["(max-width: 760px)", ".grid", "18px", "10px"], ["(max-width: 760px)", ".live-grid", "12px", "12px"], ["(max-width: 760px)", ".cam-grid", "30px", "30px"], ["(max-width: 760px)", ".range label", "4px", "4px"], ["(max-width: 760px)", ".pb-bar", "6px", "6px"], ["(max-width: 760px)", ".pb", "14px", "14px"], ["(max-width: 760px)", ".pb-main", "8px", "8px"], ["(max-width: 760px)", ".pb-controls", "4px", "4px"], ["(max-width: 760px)", ".pb.immersive .pb-controls", "6px", "6px"], ["(max-width: 760px)", ".pb-grid", "12px", "8px"], ["(max-width: 760px)", ".tabbar a, .tabbar button", "3px", "3px"], ["(max-width: 760px)", ".modal-content", "16px", "16px"], ["(max-width: 760px)", ".sheet a, .sheet button", "14px", "14px"], ["", "html.app-full .live-grid", "4px", "4px"], ["", 'html.app #view:-webkit-any([data-page="detections"], [data-page="events"]) .grid', "14px", "12px"], ["", 'html.app #view[data-page="detections"] .grid, html.app #view[data-page="events"] .grid', "14px", "12px"], ["", ".loading-box", "12px", "12px"]], "ratios": [["", ".card .thumb", 1.7777777777777777], ["", ".tl-item img.frame", 1.7777777777777777], ["", ".snap", 1.7777777777777777], ["", ".modal-side .crop.face", 1], ["", ".face-tile img", 1], ["", ".face-tile.add span", 1], ["", ".pb-cal-grid button", 1], ["", ".pb-screen", 1.7777777777777777], ["", ".pb-thumb", 1.7777777777777777], ["", ".pb.immersive .pb-screen", 0], ["", ".live-tile", 1.7777777777777777]] };
   if (!Object.fromEntries) {
     Object.fromEntries = function(it) {
       var o = {};
@@ -249,6 +249,75 @@ const can = (page) => {
   page = page === "live" ? "playback" : page;
   return !me || !(page in me.pages) || me.perms.includes(page);
 };
+const ICONS = {
+  play: `<path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/>`,
+  pause: `<path d="M8.5 5.5v13M15.5 5.5v13" stroke-width="3"/>`,
+  stop: `<rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor"/>`,
+  back10: `<path d="M4 5v4.5h4.5M4.6 9.5A8 8 0 1 1 4 13"/><text x="12.2" y="15.6">10</text>`,
+  fwd10: `<path d="M20 5v4.5h-4.5M19.4 9.5A8 8 0 1 0 20 13"/><text x="11.8" y="15.6">10</text>`,
+  photo: `<path d="M4 8.5A1.5 1.5 0 0 1 5.5 7H8l1.4-2h5.2L16 7h2.5A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5z"/><circle cx="12" cy="12.8" r="3.3"/>`,
+  sound: `<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9a4.3 4.3 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/>`,
+  mute: `<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM16 9.7l4.6 4.6M20.6 9.7 16 14.3"/>`,
+  mic: `<rect x="9" y="3.5" width="6" height="10.5" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v2.5"/>`,
+  download: `<path d="M12 4v11M7.5 11l4.5 4.5 4.5-4.5M5 19.5h14"/>`,
+  expand: `<path d="M9 4.5H4.5V9M15 4.5h4.5V9M9 19.5H4.5V15M15 19.5h4.5V15"/>`,
+  shrink: `<path d="M4.5 9H9V4.5M19.5 9H15V4.5M4.5 15H9v4.5M19.5 15H15v4.5"/>`,
+  close: `<path d="M6 6l12 12M18 6 6 18"/>`,
+  left: `<path d="M14.5 5.5 8 12l6.5 6.5"/>`,
+  right: `<path d="M9.5 5.5 16 12l-6.5 6.5"/>`,
+  open: `<path d="M8 16 17 7M9.5 7H17v7.5"/>`,
+  sort: `<path d="M8 5v14M4.5 8.5 8 5l3.5 3.5M16 19V5M12.5 15.5 16 19l3.5-3.5"/>`,
+  pip: `<rect x="3.5" y="5" width="17" height="14" rx="2"/><rect x="12" y="11.5" width="6" height="4.5" rx="1" fill="currentColor"/>`,
+  search: `<circle cx="10.8" cy="10.8" r="6.3"/><path d="m15.5 15.5 4.5 4.5"/>`,
+  filter: `<path d="M4 7.5h9M17.5 7.5H20M4 16.5h2.5M11 16.5h9"/><circle cx="15.2" cy="7.5" r="2.2"/><circle cx="8.8" cy="16.5" r="2.2"/>`,
+  plus: `<path d="M12 5v14M5 12h14"/>`,
+  refresh: `<path d="M19.5 5v4.5H15M19 9.5A7.7 7.7 0 1 0 19.7 13"/>`,
+  zone: `<path d="M5 7.5 14 5l5.5 6.5-4 7.5L6 17z"/>`,
+  replay: `<path d="M4 5v4.5h4.5M4.6 9.5A8 8 0 1 1 4 13M12 8.5V13l3 1.8"/>`,
+  gear: `<path d="m12 3.5 7.4 4.25v8.5L12 20.5l-7.4-4.25v-8.5z"/><circle cx="12" cy="12" r="3"/>`,
+  person: `<circle cx="12" cy="7" r="3"/><path d="M6.5 20v-3.5a5.5 5.5 0 0 1 11 0V20"/>`,
+  face: `<circle cx="12" cy="12" r="8"/><path d="M9 10v.01M15 10v.01M9 14.5a4.3 4.3 0 0 0 6 0"/>`,
+  car: `<path d="M4 16.5v-4l2-5.5h12l2 5.5v4zM4 12.5h16M6 16.5v2M18 16.5v2"/>`,
+  bike: `<circle cx="6" cy="16" r="3"/><circle cx="18" cy="16" r="3"/><path d="M6 16l3.5-6h5L18 16M14.5 10l-1-3H16M9.5 10l3 6H6"/>`,
+  paw: `<path d="M8 17c0-2.5 2-4.5 4-4.5s4 2 4 4.5c0 1.5-1.2 2-2.2 2h-3.6C9.2 19 8 18.5 8 17z"/><circle cx="6.5" cy="11.5" r="1.3"/><circle cx="10" cy="7.8" r="1.3"/><circle cx="14" cy="7.8" r="1.3"/><circle cx="17.5" cy="11.5" r="1.3"/>`,
+  sent: `<path d="M20 4.5 3.5 11l6 2.5L12 20z M20 4.5 9.5 13.5"/>`,
+  star: `<path d="m12 4 2.4 5.1 5.6.7-4.1 3.8 1.1 5.5L12 16.4l-5 2.7 1.1-5.5L4 9.8l5.6-.7z"/>`,
+  starOn: `<path fill="currentColor" d="m12 4 2.4 5.1 5.6.7-4.1 3.8 1.1 5.5L12 16.4l-5 2.7 1.1-5.5L4 9.8l5.6-.7z"/>`,
+  sun: `<circle cx="12" cy="12" r="3.8"/><path d="M12 3.5v2M12 18.5v2M3.5 12h2M18.5 12h2M6 6l1.4 1.4M16.6 16.6 18 18M18 6l-1.4 1.4M7.4 16.6 6 18"/>`,
+  moon: `<path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z"/>`
+};
+const icon = (name) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
+const setIcon = (el, name, label = "") => {
+  el.innerHTML = icon(name) + (label ? `<span>${label}</span>` : "");
+};
+const CLOSE = icon("close");
+const pageHead = (title, actions = "", sub = "") => `<header class="page-head"><div><h1>${title}</h1>${sub}</div>${actions ? `<div class="head-actions">${actions}</div>` : ""}</header>`;
+const PAGE_TITLES = {
+  live: "Xem",
+  playback: "Xem l\u1EA1i",
+  events: "C\u1EA3nh b\xE1o",
+  detections: "Bi\u1EC3n s\u1ED1",
+  plate: "Bi\u1EC3n s\u1ED1",
+  people: "Khu\xF4n m\u1EB7t",
+  cameras: "Camera",
+  settings: "C\xE0i \u0111\u1EB7t",
+  users: "Ng\u01B0\u1EDDi d\xF9ng"
+};
+const theme = () => document.documentElement.dataset.theme === "light" ? "light" : "dark";
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try {
+    localStorage.setItem("theme", t);
+  } catch (e) {
+  }
+  document.querySelector("meta[name=theme-color]").content = t === "light" ? "#f6f6f7" : "#0f1012";
+  document.querySelectorAll("[data-theme-toggle]").forEach((b) => {
+    const label = t === "light" ? "Giao di\u1EC7n t\u1ED1i" : "Giao di\u1EC7n s\xE1ng";
+    setIcon(b, t === "light" ? "moon" : "sun", label);
+    b.title = label;
+  });
+  window.dispatchEvent(new Event("resize"));
+}
 const APP = (() => {
   try {
     return !!window.CameraApp;
@@ -269,7 +338,7 @@ if (APP) {
   const b = document.createElement("button");
   b.type = "button";
   b.className = "ghost app-settings";
-  b.textContent = "\u2699 C\xE0i \u0111\u1EB7t";
+  setIcon(b, "gear", "C\xE0i \u0111\u1EB7t");
   b.onclick = () => appCall("settings");
   document.querySelector(".topbar [data-logout]").before(b);
 }
@@ -366,7 +435,7 @@ if (TV) {
   }, true);
   window.addEventListener("keydown", (e) => {
     var _a, _b;
-    if ((e.key === "Enter" || e.key === " ") && ((_b = (_a = e.target).matches) == null ? void 0 : _b.call(_a, ".card[tabindex]"))) {
+    if ((e.key === "Enter" || e.key === " ") && ((_b = (_a = e.target).matches) == null ? void 0 : _b.call(_a, ".card[tabindex], .chip input"))) {
       e.preventDefault();
       e.target.click();
     }
@@ -469,7 +538,29 @@ const recall = (path) => {
 };
 const listUrl = (kind, f = {}, offset = 0) => `/api/${kind}?${new URLSearchParams({ ...f, limit: PAGE_SIZE, offset })}`;
 const skeletonCards = (n = TV ? 8 : 12) => `<div class="grid" aria-busy="true" aria-label="\u0110ang t\u1EA3i">${`<div class="card skel"><div class="thumb"></div><div class="body"><i></i><i class="short"></i></div></div>`.repeat(n)}</div>`;
-const spinner = (text = "\u0110ang t\u1EA3i\u2026") => `<div class="empty loading-box"><span class="spin"></span>${text}</div>`;
+const spinner = (text = "\u0110ang t\u1EA3i\u2026") => {
+  const title = PAGE_TITLES[location.hash.replace(/^#\//, "").split(/[/?]/)[0]];
+  return `${title ? pageHead(title) : ""}<div class="empty loading-box"><span class="spin"></span>${text}</div>`;
+};
+const chips = (name, opts, cur = "", label = "") => `<div class="chips" role="radiogroup" aria-label="${label}">${opts.map(([v, l]) => `<label class="chip"><input type="radio" name="${name}" value="${esc(v)}" ${cur === v ? "checked" : ""}><span>${l}</span></label>`).join("")}</div>`;
+const cameraChips = (cur) => cameras.length > 1 ? chips(
+  "camera",
+  [["", "M\u1ECDi camera"], ...cameras.map((c) => [c.id, esc(c.name)])],
+  cameras.some((c) => c.id === cur) ? cur : "",
+  "Camera"
+) : `<input type="hidden" name="camera" value="">`;
+function byDay(items, card, at) {
+  let day = "", html = "";
+  for (const it of items) {
+    const k = dayKey(at(it));
+    if (k !== day) {
+      html += `${day ? "</div>" : ""}<h2 class="day-head">${fmtDayLabel(at(it))}</h2><div class="grid">`;
+      day = k;
+    }
+    html += card(it);
+  }
+  return html + "</div>";
+}
 async function request(path, opts) {
   const { quiet, ...rest } = opts;
   if (quiet) return send(path, rest);
@@ -505,7 +596,15 @@ function toast(msg) {
   const el = document.createElement("div");
   el.className = "toast";
   el.textContent = msg;
-  document.body.appendChild(el);
+  const box = [...document.querySelectorAll("dialog[open]")].pop();
+  if (box) el.style.top = `${Math.max(0, box.getBoundingClientRect().top) + 10}px`;
+  (box || document.body).appendChild(el);
+  box == null ? void 0 : box.addEventListener("close", () => {
+    if (el.isConnected) {
+      el.style.top = "";
+      document.body.appendChild(el);
+    }
+  }, { once: true });
   setTimeout(() => el.remove(), 2200);
 }
 function readParams() {
@@ -524,20 +623,19 @@ function applyAccount() {
   document.querySelectorAll("[data-nav]").forEach((a) => a.hidden = !can(a.dataset.nav));
   document.querySelectorAll("[data-account]").forEach((b) => b.hidden = me.open);
   document.querySelectorAll("[data-logout]").forEach((b) => b.hidden = me.open);
-  document.querySelector(".topbar [data-account]").textContent = me.username;
+  document.querySelector(".topbar [data-account]").innerHTML = `<i class="avatar">${esc((me.username || "?").slice(0, 1).toUpperCase())}</i><span>${esc(me.username)}</span>`;
   if (APP) {
     APP_HIDDEN.forEach((p) => document.querySelectorAll(`[data-nav="${p}"]`).forEach((a) => a.hidden = true));
     document.querySelectorAll("[data-account], [data-nav-more]").forEach((b) => b.hidden = true);
     document.querySelectorAll('[data-nav="detections"]').forEach((a) => {
-      const label = a.querySelector("span") || a;
-      label.textContent = "Bi\u1EC3n s\u1ED1";
+      a.querySelector("span").textContent = "Bi\u1EC3n s\u1ED1";
     });
   }
 }
 let routeGen = 0;
 let curPage = "", prevPage = "";
 async function route() {
-  var _a, _b;
+  var _a;
   const gen = ++routeGen;
   const page = location.hash.split("?")[0];
   const changed = page !== curPage;
@@ -557,7 +655,7 @@ async function route() {
   const tab = nav === "playback" ? "live" : nav;
   document.querySelectorAll("[data-nav]").forEach((a) => a.classList.toggle("active", a.dataset.nav === tab));
   document.querySelector("[data-nav-more]").classList.toggle("active", MORE_PAGES.includes(nav));
-  document.getElementById("page-title").textContent = nav === "playback" ? "Xem l\u1EA1i" : ((_a = document.querySelector(`.mainnav [data-nav="${nav}"]`)) == null ? void 0 : _a.textContent) || "";
+  document.title = `${PAGE_TITLES[nav] || "Camera"} \xB7 Camera AI`;
   window.scrollTo(0, 0);
   $view.dataset.page = path.split("/")[1] || "";
   if (!me) {
@@ -580,7 +678,7 @@ async function route() {
     location.replace("#/events");
     return;
   }
-  if (APP) appCall("current", path === "/playback" ? readParams().camera || ((_b = cameras.find((c) => c.record_enabled)) == null ? void 0 : _b.id) || "" : "");
+  if (APP) appCall("current", path === "/playback" ? readParams().camera || ((_a = cameras.find((c) => c.record_enabled)) == null ? void 0 : _a.id) || "" : "");
   if (!can(nav) || APP && APP_HIDDEN.includes(nav)) {
     $view.innerHTML = `<div class="empty">${first ? "T\xE0i kho\u1EA3n c\u1EE7a b\u1EA1n kh\xF4ng \u0111\u01B0\u1EE3c m\u1EDF trang n\xE0y." : "T\xE0i kho\u1EA3n c\u1EE7a b\u1EA1n ch\u01B0a \u0111\u01B0\u1EE3c c\u1EA5p quy\u1EC1n m\u1EDF trang n\xE0o. Nh\u1EDD admin c\u1EA5p quy\u1EC1n."}</div>`;
     return;
@@ -634,43 +732,62 @@ function collapsibleFilters(form, keys) {
   const toggle = form.querySelector(".filters-toggle");
   const mark = () => {
     const n = keys.filter((k) => form[k].value).length;
-    toggle.textContent = n ? `B\u1ED9 l\u1ECDc \xB7 ${n}` : "B\u1ED9 l\u1ECDc";
+    toggle.innerHTML = `${icon("filter")}<span>B\u1ED9 l\u1ECDc</span>${n ? `<b>${n}</b>` : ""}`;
     toggle.classList.toggle("on", n > 0);
   };
-  toggle.onclick = () => toggle.setAttribute("aria-expanded", String(form.classList.toggle("open")));
+  const open = (on) => {
+    toggle.setAttribute("aria-expanded", String(form.classList.toggle("open", on)));
+    document[on ? "addEventListener" : "removeEventListener"]("pointerdown", outside, true);
+  };
+  const outside = (e) => {
+    if (!form.contains(e.target) || !document.body.contains(form)) open(false);
+  };
+  toggle.onclick = () => open(!form.classList.contains("open"));
+  form.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && form.classList.contains("open")) {
+      open(false);
+      toggle.focus();
+    }
+  });
   form.addEventListener("change", mark);
   mark();
   return mark;
 }
-const filterDates = (p) => `
-        <label class="det-date"><span>T\u1EEB ng\xE0y</span><input type="date" name="date_from" value="${esc(p.date_from || "")}" title="T\u1EEB ng\xE0y"></label>
-        <label class="det-date"><span>\u0110\u1EBFn ng\xE0y</span><input type="date" name="date_to" value="${esc(p.date_to || "")}" title="\u0110\u1EBFn ng\xE0y"></label>`;
+function clearFilters(form) {
+  for (const k of ["q", "date_from", "date_to", "sort"]) form[k].value = "";
+  form.querySelectorAll('.chip input[value=""]').forEach((b) => b.checked = true);
+}
+function autoFilter(form, apply) {
+  form.addEventListener("change", (e) => {
+    if (e.target.type !== "search" && e.target.id !== "auto") apply();
+  });
+  form.q.addEventListener("search", () => {
+    if (!form.q.value) apply();
+  });
+}
+const filtersHtml = (p, { placeholder, kinds = "", sorts }) => `
+    <form class="filters" id="filters">
+      <div class="filter-bar">
+        <label class="search">${icon("search")}<input type="search" name="q" value="${esc(p.q || "")}" placeholder="${placeholder}" enterkeyhint="search" aria-label="T\xECm"></label>
+        <button type="button" class="filters-toggle" aria-expanded="false" aria-controls="filters-more"></button>
+        <div class="filters-more" id="filters-more">
+          <label>T\u1EEB ng\xE0y<input type="date" name="date_from" value="${esc(p.date_from || "")}"></label>
+          <label>\u0110\u1EBFn ng\xE0y<input type="date" name="date_to" value="${esc(p.date_to || "")}"></label>
+          <label class="wide">S\u1EAFp x\u1EBFp<select name="sort">${sorts.map(([k, l]) => `<option value="${k}" ${(p.sort || "") === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+          <label class="check wide"><input type="checkbox" id="auto" checked> T\u1EF1 c\u1EADp nh\u1EADt khi c\xF3 m\u1EDBi</label>
+          <button type="button" id="clear" class="wide">B\u1ECF h\u1EBFt b\u1ED9 l\u1ECDc</button>
+        </div>
+      </div>
+      <div class="chip-rows">${kinds}${cameraChips(p.camera)}</div>
+    </form>`;
 async function viewDetections() {
   const p = readParams();
-  const camOpts = cameras.map((c) => `<option value="${esc(c.id)}" ${p.camera === c.id ? "selected" : ""}>${esc(c.name)}</option>`).join("");
   $view.innerHTML = `
-    <h1 class="det-title">Bi\u1EC3n s\u1ED1</h1>
-    <div class="stats det-stats" id="stats"></div>
-    <form class="toolbar det-filters" id="filters">
-      <input type="search" name="q" placeholder="T\xECm bi\u1EC3n s\u1ED1, vd 30A123" value="${esc(p.q || "")}">
-      <button type="button" id="filters-toggle" class="filters-toggle" aria-expanded="false" aria-controls="filters-more">B\u1ED9 l\u1ECDc</button>
-      <div class="filters-more" id="filters-more">
-        <select name="camera" aria-label="Camera"><option value="">T\u1EA5t c\u1EA3 camera</option>${camOpts}</select>
-        ${filterDates(p)}
-        <select name="sort" aria-label="S\u1EAFp x\u1EBFp">
-          <option value="">M\u1EDBi nh\u1EA5t tr\u01B0\u1EDBc</option>
-          <option value="oldest" ${p.sort === "oldest" ? "selected" : ""}>C\u0169 nh\u1EA5t tr\u01B0\u1EDBc</option>
-          <option value="count" ${p.sort === "count" ? "selected" : ""}>Nhi\u1EC1u l\u1EA7n nh\u1EA5t (m\u1ED7i bi\u1EC3n 1 th\u1EBB)</option>
-        </select>
-        <button class="primary" type="submit">L\u1ECDc</button>
-        <button type="button" id="clear">Xo\xE1 l\u1ECDc</button>
-        <span class="grow"></span>
-        <label class="check"><input type="checkbox" id="auto" checked> T\u1EF1 l\xE0m m\u1EDBi</label>
-      </div>
-    </form>
+    ${pageHead("Bi\u1EC3n s\u1ED1", "", `<p class="stat-line" id="stats"></p>`)}
+    ${filtersHtml(p, { placeholder: "T\xECm bi\u1EC3n s\u1ED1, vd 30A123", sorts: [["", "M\u1EDBi nh\u1EA5t tr\u01B0\u1EDBc"], ["oldest", "C\u0169 nh\u1EA5t tr\u01B0\u1EDBc"], ["count", "Nhi\u1EC1u l\u1EA7n nh\u1EA5t (m\u1ED7i bi\u1EC3n 1 th\u1EBB)"]] })}
     <div id="list"></div>`;
   const form = document.getElementById("filters");
-  const markFilters = collapsibleFilters(form, ["camera", "date_from", "date_to", "sort"]);
+  const markFilters = collapsibleFilters(form, ["date_from", "date_to", "sort"]);
   let offset = Number(p.offset || 0);
   let loadN = 0;
   const load = async (auto2 = false) => {
@@ -701,17 +818,12 @@ async function viewDetections() {
     offset = 0;
     load();
   });
-  form.sort.onchange = () => {
+  autoFilter(form, () => {
     offset = 0;
     load();
-  };
+  });
   document.getElementById("clear").onclick = () => {
-    form.reset();
-    form.q.value = "";
-    form.camera.value = "";
-    form.date_from.value = "";
-    form.date_to.value = "";
-    form.sort.value = "";
+    clearFilters(form);
     offset = 0;
     load();
   };
@@ -725,12 +837,8 @@ async function viewDetections() {
 const fmtNum = (v) => v === "\u2026" ? `<i class="skel-num"></i>` : Number(v != null ? v : 0).toLocaleString("vi-VN");
 function renderStats(s) {
   if (!s) s = { today_sightings: "\u2026", today_plates: "\u2026", total_sightings: "\u2026", total_plates: "\u2026" };
-  document.getElementById("stats").innerHTML = [
-    ["L\u01B0\u1EE3t xu\u1EA5t hi\u1EC7n h\xF4m nay", s.today_sightings],
-    ["Bi\u1EC3n s\u1ED1 kh\xE1c nhau h\xF4m nay", s.today_plates],
-    ["T\u1ED5ng l\u01B0\u1EE3t \u0111\xE3 l\u01B0u", s.total_sightings],
-    ["T\u1ED5ng bi\u1EC3n s\u1ED1", s.total_plates]
-  ].map(([l, v]) => `<div class="stat"><div class="label">${l}</div><div class="value">${fmtNum(v)}</div></div>`).join("") + [["H\xF4m nay", s.today_sightings, s.today_plates], ["\u0110\xE3 l\u01B0u", s.total_sightings, s.total_plates]].map(([l, a, b]) => `<div class="stat stat-sum"><div class="label">${l} \xB7 l\u01B0\u1EE3t / bi\u1EC3n</div><div class="value">${fmtNum(a)} <small>/</small> ${fmtNum(b)}</div></div>`).join("");
+  const el = document.getElementById("stats");
+  if (el) el.innerHTML = `H\xF4m nay <b>${fmtNum(s.today_sightings)}</b> l\u01B0\u1EE3t, <b>${fmtNum(s.today_plates)}</b> bi\u1EC3n<span class="more"> \xB7 \u0111\xE3 l\u01B0u ${fmtNum(s.total_sightings)} l\u01B0\u1EE3t, ${fmtNum(s.total_plates)} bi\u1EC3n</span>`;
 }
 function patchList(list, html) {
   if (list.sig === html && list.querySelector(".card[data-key]")) return;
@@ -752,7 +860,7 @@ function renderCards(data, offset, goto) {
     list.innerHTML = `<div class="empty">Ch\u01B0a c\xF3 l\u1EA7n nh\u1EADn di\u1EC7n n\xE0o kh\u1EDBp b\u1ED9 l\u1ECDc.</div>`;
     return;
   }
-  patchList(list, `<div class="grid">${data.items.map(cardHtml).join("")}</div>
+  patchList(list, `${readParams().sort === "count" ? `<div class="grid">${data.items.map(cardHtml).join("")}</div>` : byDay(data.items, cardHtml, (x) => x.first_seen)}
     <div class="pager">
       <button ${offset === 0 ? "disabled" : ""} data-go="${offset - PAGE_SIZE}">\u2039 M\u1EDBi h\u01A1n</button>
       <span>${offset + 1}\u2013${offset + data.items.length} / ${data.total}${readParams().sort === "count" ? " bi\u1EC3n" : ""}</span>
@@ -768,20 +876,15 @@ function renderCards(data, offset, goto) {
 }
 function cardHtml(s) {
   const dur = s.last_seen - s.first_seen;
-  const score = s.ocr_score >= 0.9 ? "ok" : s.ocr_score >= 0.8 ? "accent" : "warn";
-  const src = readerName(s);
+  const flag = s.ai_status === "read" && !s.corrected_plate ? `<span class="note" title="M\xE1y kh\xF4ng \u0111\u1ECDc \u0111\u01B0\u1EE3c, AI qua OpenRouter \u0111\u1ECDc">AI-cloud \u0111\u1ECDc</span>` : s.ai_status === "fixed" && s.corrected_plate === s.ai_plate ? `<span class="note">AI-cloud \u0111\xE3 s\u1EEDa</span>` : s.corrected_plate ? `<span class="note">\u0110\xE3 s\u1EEDa tay</span>` : s.ai_status === "differs" ? `<span class="note warn" title="AI-cloud \u0111\u1ECDc l\xE0 ${esc(s.ai_plate)}">AI-cloud: ${esc(s.ai_plate)}?</span>` : s.ocr_score < 0.9 ? `<span class="note ${s.ocr_score < 0.8 ? "warn" : ""}" title="M\u1EE9c ch\u1EAFc ch\u1EAFn khi m\xE1y \u0111\u1ECDc bi\u1EC3n">ch\u1EAFc ${Math.round(s.ocr_score * 100)}%</span>` : "";
   return `<div class="card" data-key="${s.id}"${TV ? ` tabindex="0"` : ""}>
     <div class="thumb">
       <img class="frame" loading="lazy" decoding="async" src="${thumb(s.frame_img)}" alt="">
       <img class="crop" loading="lazy" src="${img(s.plate_img)}" alt="">
     </div>
     <div class="body">
-      <div class="row">
-        <span class="plate">${esc(s.plate)}</span>
-        ${s.ai_status === "read" && !s.corrected_plate ? `<span class="badge accent" title="M\xE1y kh\xF4ng \u0111\u1ECDc \u0111\u01B0\u1EE3c, AI qua OpenRouter \u0111\u1ECDc">AI-cloud</span>` : s.ai_status === "fixed" && s.corrected_plate === s.ai_plate ? `<span class="badge accent">AI-cloud \u0111\xE3 s\u1EEDa</span>` : s.corrected_plate ? `<span class="badge accent">\u0110\xE3 s\u1EEDa</span>` : `<span class="badge ${score}" title="${s.reader === "fast" ? "M\xF4 h\xECnh cct-xs t\u1EF1 hu\u1EA5n luy\u1EC7n, ch\u1EA1y tr\xEAn m\xE1y ch\u1EE7" : "OCR c\u0169 \u0111\u1ECDc"}">${src} ${Math.round(s.ocr_score * 100)}%</span>`}
-        ${s.ai_status === "differs" && !s.corrected_plate ? `<span class="badge warn" title="AI-cloud \u0111\u1ECDc l\xE0 ${esc(s.ai_plate)}">AI-cloud: ${esc(s.ai_plate)}?</span>` : ""}
-      </div>
-      <div class="meta"><b>${esc(s.camera_name || s.camera)}</b> \xB7 ${fmtTime(s.first_seen)}${dur >= 60 ? `\u2013${fmtTime(s.last_seen)} (${fmtDuration(dur)})` : ""} \xB7 ${fmtDate(s.first_seen)}${s.plate_count ? `<a class="seen-count" href="${plateLink(s.plate)}" title="Xem l\u1ECBch tr\xECnh bi\u1EC3n n\xE0y">${s.plate_count} l\u1EA7n \u203A</a>` : ""}</div>
+      <div class="row"><span class="plate">${esc(s.plate)}</span><time>${fmtTime(s.first_seen)}</time></div>
+      <div class="meta"><span>${esc(s.camera_name || s.camera)}${dur >= 60 ? ` \xB7 ${fmtDuration(dur)}` : ""}${readParams().sort === "count" ? ` \xB7 ${fmtDate(s.first_seen)}` : ""}</span>${flag}${s.plate_count > 1 ? `<a class="seen-count" href="${plateLink(s.plate)}" title="Xem l\u1ECBch tr\xECnh bi\u1EC3n n\xE0y">${s.plate_count} l\u1EA7n</a>` : ""}</div>
     </div>
   </div>`;
 }
@@ -805,7 +908,7 @@ function openSighting(s, onChange) {
   $modalBody.innerHTML = `
     <div class="modal-head">
       <span class="plate lg">${esc(s.plate)}</span>
-      <button class="icon-btn" id="m-close" aria-label="\u0110\xF3ng">\xD7</button>
+      <button class="icon-btn" id="m-close" aria-label="\u0110\xF3ng">${CLOSE}</button>
     </div>
     <div class="modal-content">
       <div><img class="frame" src="${img(s.frame_img)}" alt="\u1EA2nh to\xE0n c\u1EA3nh"></div>
@@ -876,8 +979,8 @@ async function viewTimeline(plate) {
   const camsSeen = [...new Set(data.items.map((s) => s.camera))];
   $view.innerHTML = `
     <div class="plate-head">
-      <span><button type="button" class="back-btn" id="tl-back" aria-label="Quay l\u1EA1i trang tr\u01B0\u1EDBc">\u2039</button><span class="plate lg">${esc(plate)}</span></span>
-      <button type="button" id="watch" class="${data.watched ? "primary" : ""}" title="G\u1EEDi Telegram m\u1ED7i khi xe n\xE0y xu\u1EA5t hi\u1EC7n">${data.watched ? "\u2605 \u0110ang theo d\xF5i" : "\u2606 Theo d\xF5i bi\u1EC3n n\xE0y"}</button>
+      <span><button type="button" class="back-btn" id="tl-back" aria-label="Quay l\u1EA1i trang tr\u01B0\u1EDBc">${icon("left")}</button><span class="plate lg">${esc(plate)}</span></span>
+      <button type="button" id="watch" class="${data.watched ? "primary" : ""}" title="G\u1EEDi Telegram m\u1ED7i khi xe n\xE0y xu\u1EA5t hi\u1EC7n">${data.watched ? `${icon("starOn")}<span>\u0110ang theo d\xF5i</span>` : `${icon("star")}<span>Theo d\xF5i bi\u1EC3n n\xE0y</span>`}</button>
       <div class="facts">
         <div class="fact"><div class="label">T\u1ED5ng s\u1ED1 l\u1EA7n xu\u1EA5t hi\u1EC7n</div><div class="value">${sm.n || 0}</div></div>
         <div class="fact"><div class="label">L\u1EA7n \u0111\u1EA7u th\u1EA5y</div><div class="value">${sm.first_seen ? fmtDateTime(sm.first_seen) : "\u2014"}</div></div>
@@ -885,12 +988,11 @@ async function viewTimeline(plate) {
         <div class="fact"><div class="label">T\u1ED5ng th\u1EDDi gian c\xF3 m\u1EB7t</div><div class="value">${fmtDuration(sm.dwell || 0)}</div></div>
       </div>
     </div>
-    <form class="toolbar" id="f">
-      <span>T\u1EEB</span><input type="date" name="date_from" value="${from}">
-      <span>\u0111\u1EBFn</span><input type="date" name="date_to" value="${to}">
+    <form class="inline-form range" id="f">
+      <label>T\u1EEB<input type="date" name="date_from" value="${from}"></label>
+      <label>\u0111\u1EBFn<input type="date" name="date_to" value="${to}"></label>
       <button class="primary">Xem</button>
-      <span class="grow"></span>
-      <span class="sub" style="margin:0">${data.items.length} l\u1EA7n trong kho\u1EA3ng \u0111\xE3 ch\u1ECDn</span>
+      <span class="hint">${data.items.length} l\u1EA7n trong kho\u1EA3ng n\xE0y</span>
     </form>
     <div id="chart"></div>
     <div id="timeline"></div>`;
@@ -930,7 +1032,7 @@ function renderDayChart(items, camsSeen) {
   const axis = [0, 3, 6, 9, 12, 15, 18, 21, 24].map((h) => `<span style="left:${h / 24 * 100}%">${h}h</span>`).join("");
   const el = document.getElementById("chart");
   el.innerHTML = `<div class="panel">
-    <h2>Bi\u1EC3u \u0111\u1ED3 c\xF3 m\u1EB7t theo ng\xE0y</h2>
+    <h2>Theo ng\xE0y</h2>
     <div class="daychart">${rowsHtml}<div></div><div class="axis">${axis}</div></div>
     <div class="legend">${camsSeen.map((c) => `<span><i style="background:${camColor(c)}"></i>${esc(camName(c))}</span>`).join("")}</div>
   </div>`;
@@ -964,7 +1066,7 @@ function renderTimeline(items) {
   });
   html += `</div>`;
   const el = document.getElementById("timeline");
-  el.innerHTML = `<div class="panel"><h2>L\u1ECBch tr\xECnh di chuy\u1EC3n</h2>${html}</div>`;
+  el.innerHTML = `<div class="panel"><h2>T\u1EEBng l\u1EA7n xu\u1EA5t hi\u1EC7n</h2>${html}</div>`;
   el.querySelectorAll("img.frame").forEach((im) => im.onclick = () => openSighting(sorted[im.dataset.i], route));
 }
 const ZONE_CLASSES = [["person", "Ng\u01B0\u1EDDi"], ["car", "\xD4 t\xF4"], ["bike", "Xe m\xE1y / xe \u0111\u1EA1p"], ["animal", "Ch\xF3 / m\xE8o"]];
@@ -977,7 +1079,7 @@ async function viewCameras() {
   const [cams, zones, rec] = await Promise.all([api("/api/cameras"), api("/api/zones"), api("/api/recordings").catch(() => ({}))]);
   cameras = cams;
   $view.innerHTML = `
-    <div class="head-row"><h1>Camera</h1>${(me == null ? void 0 : me.cameras) ? "" : `<button class="primary" id="cam-add">+ Th\xEAm camera</button>`}</div>
+    ${pageHead("Camera", (me == null ? void 0 : me.cameras) ? "" : `<button class="primary" id="cam-add">${icon("plus")}<span>Th\xEAm camera</span></button>`)}
     ${cameras.length ? "" : `<div class="empty">Ch\u01B0a c\xF3 camera n\xE0o. B\u1EA5m \u201CTh\xEAm camera\u201D \u0111\u1EC3 th\xEAm camera c\xF3 RTSP (Dahua, Imou, Hikvision, EZVIZ, Tapo\u2026).</div>`}
     <div class="cam-grid">${cameras.map((c) => {
     var _a;
@@ -1038,13 +1140,14 @@ L\u1ECBch s\u1EED bi\u1EC3n s\u1ED1, ng\u01B0\u1EDDi qua l\u1EA1i v\u1EABn gi\u1
       toast("\u0110\xE3 l\u01B0u. Worker s\u1EBD \xE1p d\u1EE5ng trong kho\u1EA3ng 15 gi\xE2y.");
       cameras = await api("/api/cameras");
       el.querySelector("[data-playback]").hidden = !f.elements.record.checked;
+      el.querySelector(".cam-title").innerHTML = `<b>${esc(f.elements.name.value)}</b>${f.elements.location.value ? `<span>${esc(f.elements.location.value)}</span>` : ""}`;
     };
     loadSnap();
   });
 }
 function recBadge(c, r) {
   if (!c.record_enabled) return "";
-  if (r == null ? void 0 : r.recording) return `<span class="badge danger rec-dot">\u0110ang ghi</span>`;
+  if (r == null ? void 0 : r.recording) return `<span class="badge rec">\u0110ang ghi</span>`;
   if (!(r == null ? void 0 : r.error)) return `<span class="badge warn">Ch\u1EDD ghi</span>`;
   const down = r.down_since ? Date.now() / 1e3 - r.down_since : Infinity;
   const label = down < 120 ? "\u0110ang n\u1ED1i l\u1EA1i" : `Ghi h\xECnh l\u1ED7i${r.down_since ? ` t\u1EEB ${ago(r.down_since)}` : ""}`;
@@ -1056,32 +1159,37 @@ function camHtml(c, zones, rec) {
   let status;
   if (!active) status = `<span class="badge">Ch\u01B0a b\u1EADt t\xEDnh n\u0103ng</span>`;
   else if (c.connected && c.last_frame_at && now - c.last_frame_at < 30) {
-    const motion = c.motion != null ? ` \xB7 AI ch\u1EA1y ${Math.round(c.motion * 100)}% s\u1ED1 khung` : "";
-    status = `<span class="badge ok">\u0110ang ho\u1EA1t \u0111\u1ED9ng</span><span>${(c.fps || 0).toFixed(1)} khung/gi\xE2y${motion}</span>`;
-  } else status = `<span class="badge danger">M\u1EA5t k\u1EBFt n\u1ED1i</span>${c.last_frame_at ? `<span>khung cu\u1ED1i ${ago(c.last_frame_at)}</span>` : ""}`;
+    status = `<span class="badge ok" title="${(c.fps || 0).toFixed(1)} khung/gi\xE2y${c.motion != null ? `, AI ch\u1EA1y ${Math.round(c.motion * 100)}% s\u1ED1 khung` : ""}">\u0110ang ho\u1EA1t \u0111\u1ED9ng</span>`;
+  } else status = `<span class="badge danger">M\u1EA5t k\u1EBFt n\u1ED1i${c.last_frame_at ? ` \xB7 khung cu\u1ED1i ${ago(c.last_frame_at)}` : ""}</span>`;
+  const sw = (name, label, on, extra = "") => `<label class="switch-row"${extra}><span>${label}</span><input type="checkbox" class="switch" name="${name}" ${on ? "checked" : ""}></label>`;
   return `<div class="cam" data-id="${esc(c.id)}">
     <div class="snap"></div>
+    <button type="button" class="snap-btn" data-snap aria-label="L\u1EA5y \u1EA3nh m\u1EDBi" title="L\u1EA5y \u1EA3nh m\u1EDBi">${icon("refresh")}</button>
     <form class="body">
-      <div class="status">${status}${recBadge(c, rec)}<span class="grow"></span><span>${c.sightings} l\u01B0\u1EE3t \xB7 stream <code>${esc(c.id)}</code></span></div>
-      <div class="row"><input name="name" value="${esc(c.name)}" placeholder="T\xEAn camera" aria-label="T\xEAn camera"></div>
-      <div class="row"><input name="location" value="${esc(c.location)}" placeholder="V\u1ECB tr\xED (vd: c\u1ED5ng tr\u01B0\u1EDBc)" aria-label="V\u1ECB tr\xED"></div>
-      <div class="row wrap">
-        <label class="check"><input type="checkbox" name="lpr" ${c.lpr_enabled ? "checked" : ""}> Bi\u1EC3n s\u1ED1</label>
-        <label class="check"><input type="checkbox" name="face" ${c.face_enabled ? "checked" : ""}> Khu\xF4n m\u1EB7t</label>
-        <label class="check"><input type="checkbox" name="record" ${c.record_enabled ? "checked" : ""}> Ghi h\xECnh</label>
-        <label class="check" data-rec-audio ${c.record_enabled ? "" : "hidden"}><input type="checkbox" name="record_audio" ${c.record_audio ? "checked" : ""}> K\xE8m ti\u1EBFng</label>
-        <label class="check" title="Hi\u1EC7n n\xFAt \u{1F399} khi xem tr\u1EF1c ti\u1EBFp (camera ph\u1EA3i c\xF3 loa). Camera ngo\xE0i \u0111\u01B0\u1EDDng th\xEC \u0111\u1EC3 t\u1EAFt."><input type="checkbox" name="talk" ${c.talk_enabled ? "checked" : ""}> N\xF3i qua loa</label>
-        <button type="button" data-zones>V\xF9ng c\u1EA3nh b\xE1o${zones.length ? ` (${zones.length})` : ""}</button>
+      <div class="cam-title"><b>${esc(c.name)}</b>${c.location ? `<span>${esc(c.location)}</span>` : ""}</div>
+      <div class="status">${status}${recBadge(c, rec)}</div>
+      <div class="cam-actions">
+        <button type="button" data-zones>${icon("zone")}<span>V\xF9ng c\u1EA3nh b\xE1o${zones.length ? ` \xB7 ${zones.length}` : ""}</span></button>
+        <a class="btn" href="#/playback?camera=${encodeURIComponent(c.id)}" data-playback ${c.record_enabled ? "" : "hidden"}>${icon("replay")}<span>Xem l\u1EA1i</span></a>
       </div>
-      <div class="row src-row"><span class="src" title="${esc(c.source || "")}">${c.source ? `Ngu\u1ED3n: <code>${esc(c.source)}</code>` : "Ngu\u1ED3n: kh\xF4ng th\u1EA5y trong go2rtc"}</span></div>
-      <div class="row wrap cam-actions">
-        <button type="button" data-source>\u0110\u1ED5i link</button>
-        <button type="button" class="danger-text" data-delete>Xo\xE1</button>
-        <span style="flex:1"></span>
-        <a href="#/playback?camera=${encodeURIComponent(c.id)}" data-playback ${c.record_enabled ? "" : "hidden"}><button type="button">Xem l\u1EA1i</button></a>
-        <button type="button" data-snap>L\xE0m m\u1EDBi \u1EA3nh</button>
-        <button class="primary">L\u01B0u</button>
-      </div>
+      <details class="cam-more">
+        <summary>${icon("gear")}<span>T\xEDnh n\u0103ng v\xE0 t\xEAn</span>${icon("right")}</summary>
+        <div class="cam-fields">
+          ${sw("lpr", "\u0110\u1ECDc bi\u1EC3n s\u1ED1", c.lpr_enabled)}
+          ${sw("face", "Nh\u1EADn khu\xF4n m\u1EB7t", c.face_enabled)}
+          ${sw("record", "Ghi h\xECnh", c.record_enabled)}
+          ${sw("record_audio", "Ghi k\xE8m ti\u1EBFng", c.record_audio, ` data-rec-audio ${c.record_enabled ? "" : "hidden"}`)}
+          ${sw("talk", "N\xF3i qua loa camera", c.talk_enabled, ` title="Hi\u1EC7n n\xFAt micro khi xem tr\u1EF1c ti\u1EBFp (camera ph\u1EA3i c\xF3 loa). Camera ngo\xE0i \u0111\u01B0\u1EDDng th\xEC \u0111\u1EC3 t\u1EAFt."`)}
+          <label>T\xEAn<input name="name" value="${esc(c.name)}" placeholder="T\xEAn camera"></label>
+          <label>V\u1ECB tr\xED<input name="location" value="${esc(c.location)}" placeholder="vd: c\u1ED5ng tr\u01B0\u1EDBc"></label>
+          <p class="hint src" title="${esc(c.source || "")}">M\xE3 lu\u1ED3ng <code>${esc(c.id)}</code> \xB7 ${c.source ? `ngu\u1ED3n <code>${esc(c.source)}</code>` : "kh\xF4ng th\u1EA5y ngu\u1ED3n trong go2rtc"} \xB7 ${fmtNum(c.sightings)} l\u01B0\u1EE3t bi\u1EC3n s\u1ED1</p>
+          <div class="actions">
+            <button class="primary">L\u01B0u</button>
+            <button type="button" data-source>\u0110\u1ED5i link</button>
+            <button type="button" class="danger" data-delete>Xo\xE1 camera</button>
+          </div>
+        </div>
+      </details>
     </form>
   </div>`;
 }
@@ -1198,7 +1306,7 @@ function openCameraForm(cam) {
   $modalBody.innerHTML = `
     <div class="modal-head">
       <b>${edit ? `\u0110\u1ED5i link \xB7 ${esc(cam.name)}` : "Th\xEAm camera"}</b>
-      <button class="icon-btn" id="cf-close" aria-label="\u0110\xF3ng">\xD7</button>
+      <button class="icon-btn" id="cf-close" aria-label="\u0110\xF3ng">${CLOSE}</button>
     </div>
     <form id="cf" class="zone-form cam-form" autocomplete="off">
       ${edit ? `<p class="hint" style="margin:0">Link hi\u1EC7n t\u1EA1i: <code>${esc(cam.source || "\u2014")}</code></p>` : `
@@ -1316,7 +1424,7 @@ function openCameraForm(cam) {
           lpr_enabled: f.elements.lpr.checked,
           face_enabled: f.elements.face.checked
         }) });
-        toast("\u0110\xE3 th\xEAm camera. Worker b\u1EAFt \u0111\u1EA7u x\u1EED l\xFD trong kho\u1EA3ng 15 gi\xE2y.");
+        toast("\u0110\xE3 th\xEAm camera, b\u1EAFt \u0111\u1EA7u x\u1EED l\xFD sau kho\u1EA3ng 15 gi\xE2y");
       }
       close();
       cameras = await api("/api/cameras");
@@ -1335,7 +1443,7 @@ async function openZoneEditor(cam, onClose) {
   $modalBody.innerHTML = `
     <div class="modal-head">
       <b>V\xF9ng c\u1EA3nh b\xE1o \xB7 ${esc(cam.name)}</b>
-      <button class="icon-btn" id="z-close" aria-label="\u0110\xF3ng">\xD7</button>
+      <button class="icon-btn" id="z-close" aria-label="\u0110\xF3ng">${CLOSE}</button>
     </div>
     <div class="zone-editor">
       <div>
@@ -1391,7 +1499,7 @@ async function openZoneEditor(cam, onClose) {
       <button type="button" class="zone-item ${i === sel ? "active" : ""}" data-i="${i}">
         <i style="background:${zoneColor(i)}"></i><span>${esc(z2.name)}</span>
         ${z2.enabled ? "" : `<span class="badge">T\u1EAFt</span>`}
-      </button>`).join("") + `<button type="button" class="zone-item ${sel < 0 ? "active" : ""}" data-i="-1">\uFF0B V\xF9ng m\u1EDBi</button>`;
+      </button>`).join("") + `<button type="button" class="zone-item ${sel < 0 ? "active" : ""}" data-i="-1">${icon("plus")}<span>V\xF9ng m\u1EDBi</span></button>`;
     document.querySelectorAll(".zone-item").forEach((b) => b.onclick = () => select(Number(b.dataset.i)));
     const z = sel >= 0 ? zones[sel] : { name: `V\xF9ng ${zones.length + 1}`, classes: ["person"], start_time: "", end_time: "", cooldown: 60, notify: 1, enabled: 1 };
     const form = document.getElementById("z-form");
@@ -1452,7 +1560,7 @@ async function openZoneEditor(cam, onClose) {
           sel = zones.length - 1;
         }
         drawing = false;
-        toast("\u0110\xE3 l\u01B0u v\xF9ng. Worker \xE1p d\u1EE5ng trong kho\u1EA3ng 15 gi\xE2y.");
+        toast("\u0110\xE3 l\u01B0u v\xF9ng, c\xF3 hi\u1EC7u l\u1EF1c sau kho\u1EA3ng 15 gi\xE2y");
         render();
       } catch (err) {
         toast(err.message);
@@ -1503,30 +1611,18 @@ async function openZoneEditor(cam, onClose) {
 }
 async function viewEvents() {
   const p = readParams();
-  const camOpts = cameras.map((c) => `<option value="${esc(c.id)}" ${p.camera === c.id ? "selected" : ""}>${esc(c.name)}</option>`).join("");
-  const kinds = [["", "T\u1EA5t c\u1EA3"], ["zone", "V\xE0o v\xF9ng"], ["face", "Khu\xF4n m\u1EB7t"]];
-  const sorts = [["", "M\u1EDBi nh\u1EA5t"], ["old", "C\u0169 nh\u1EA5t"], ["sim", "Gi\u1ED1ng nh\u1EA5t"]];
+  const kinds = [["", "T\u1EA5t c\u1EA3"], ["sent", "\u0110\xE3 g\u1EEDi Telegram"], ["zone", "V\xE0o v\xF9ng"], ["face", "Khu\xF4n m\u1EB7t"]];
   $view.innerHTML = `
-    <h1 class="det-title">C\u1EA3nh b\xE1o</h1>
-    <div class="stats compact ev-stats" id="stats"></div>
-    <form class="toolbar det-filters" id="filters">
-      <input type="search" name="q" class="search-q" value="${esc(p.q || "")}" placeholder="T\xECm: \xE1o \u0111\u1ECF, n\u1EEF, \xF4 t\xF4 tr\u1EAFng, ch\xF3\u2026" enterkeyhint="search">
-      <button type="button" class="filters-toggle" aria-expanded="false" aria-controls="filters-more">B\u1ED9 l\u1ECDc</button>
-      <div class="filters-more" id="filters-more">
-        <select name="kind" aria-label="Lo\u1EA1i c\u1EA3nh b\xE1o">${kinds.map(([k, l]) => `<option value="${k}" ${p.kind === k ? "selected" : ""}>${l}</option>`).join("")}</select>
-        <select name="camera" aria-label="Camera"><option value="">T\u1EA5t c\u1EA3 camera</option>${camOpts}</select>
-        ${filterDates(p)}
-        <select name="sort" title="S\u1EAFp x\u1EBFp">${sorts.map(([k, l]) => `<option value="${k}" ${(p.sort || "") === k ? "selected" : ""}>${l}</option>`).join("")}</select>
-        <button class="primary" type="submit">L\u1ECDc</button>
-        <button type="button" id="clear">Xo\xE1 l\u1ECDc</button>
-        <span class="grow"></span>
-        <label class="check"><input type="checkbox" id="auto" checked> T\u1EF1 l\xE0m m\u1EDBi</label>
-      </div>
-    </form>
+    ${pageHead("C\u1EA3nh b\xE1o", "", `<p class="stat-line" id="stats"></p>`)}
+    ${filtersHtml(p, {
+    placeholder: "T\xECm: \xE1o \u0111\u1ECF, n\u1EEF, \xF4 t\xF4 tr\u1EAFng, ch\xF3\u2026",
+    sorts: [["", "M\u1EDBi nh\u1EA5t tr\u01B0\u1EDBc"], ["old", "C\u0169 nh\u1EA5t tr\u01B0\u1EDBc"], ["sim", "Gi\u1ED1ng m\xF4 t\u1EA3 nh\u1EA5t tr\u01B0\u1EDBc"]],
+    kinds: chips("kind", kinds, kinds.some(([k]) => k === p.kind) ? p.kind : "", "Lo\u1EA1i c\u1EA3nh b\xE1o")
+  })}
     <p class="hint" id="search-note" hidden></p>
     <div id="list"></div>`;
   const form = document.getElementById("filters");
-  const markFilters = collapsibleFilters(form, ["kind", "camera", "date_from", "date_to", "sort"]);
+  const markFilters = collapsibleFilters(form, ["date_from", "date_to", "sort"]);
   const note = document.getElementById("search-note");
   let offset = Number(p.offset || 0);
   const showSearchNote = async () => {
@@ -1561,11 +1657,8 @@ async function viewEvents() {
     await s;
   };
   const showStats = (stats, data) => {
-    document.getElementById("stats").innerHTML = [
-      ["V\xF9ng h\xF4m nay", stats ? stats.today_zone_events : "\u2026"],
-      ["M\u1EB7t h\xF4m nay", stats ? stats.today_face_events : "\u2026"],
-      ["K\u1EBFt qu\u1EA3 l\u1ECDc", data ? data.total : "\u2026"]
-    ].map(([l, v]) => `<div class="stat"><div class="label">${l}</div><div class="value">${fmtNum(v)}</div></div>`).join("");
+    const el = document.getElementById("stats"), filtered = ["q", "kind", "camera", "date_from", "date_to"].some((k) => form[k].value);
+    if (el) el.innerHTML = `H\xF4m nay <b>${fmtNum(stats ? stats.today_zone_events + stats.today_face_events : "\u2026")}</b> l\u01B0\u1EE3t` + (filtered ? `<span> \xB7 kh\u1EDBp b\u1ED9 l\u1ECDc <b>${fmtNum(data ? data.total : "\u2026")}</b></span>` : "");
   };
   const show = (data, f) => {
     const bySim = f.q.trim() && f.sort === "sim", old = f.sort === "old";
@@ -1574,7 +1667,7 @@ async function viewEvents() {
       list.innerHTML = `<div class="empty">${f.q.trim() ? "Kh\xF4ng t\xECm th\u1EA5y c\u1EA3nh b\xE1o n\xE0o kh\u1EDBp m\xF4 t\u1EA3." : "Ch\u01B0a c\xF3 c\u1EA3nh b\xE1o n\xE0o. V\u1EBD v\xF9ng c\u1EA3nh b\xE1o ho\u1EB7c b\u1EADt \u201CKhu\xF4n m\u1EB7t\u201D \u1EDF trang Camera."}</div>`;
       return;
     }
-    patchList(list, `<div class="grid">${data.items.map(eventCardHtml).join("")}</div>
+    patchList(list, `${bySim ? `<div class="grid">${data.items.map((e) => eventCardHtml(e, true)).join("")}</div>` : byDay(data.items, eventCardHtml, (e) => e.ts)}
       <div class="pager">
         <button ${offset === 0 ? "disabled" : ""} data-go="${offset - PAGE_SIZE}">${bySim ? "\u2039 Gi\u1ED1ng h\u01A1n" : old ? "\u2039 C\u0169 h\u01A1n" : "\u2039 M\u1EDBi h\u01A1n"}</button>
         <span>${offset + 1}\u2013${offset + data.items.length} / ${data.total}</span>
@@ -1587,39 +1680,42 @@ async function viewEvents() {
       window.scrollTo(0, 0);
     });
   };
-  form.onsubmit = (e) => {
-    e.preventDefault();
+  const apply = () => {
     offset = 0;
     showSearchNote();
     load();
   };
+  form.onsubmit = (e) => {
+    e.preventDefault();
+    apply();
+  };
+  autoFilter(form, apply);
   const auto = document.getElementById("auto");
   refreshTimer = setInterval(() => {
     if (auto.checked && !$modal.open && offset === 0 && !form.q.value.trim() && !form.sort.value) load(true).catch(() => {
     });
   }, 1e4);
-  form.sort.onchange = () => form.requestSubmit();
   document.getElementById("clear").onclick = () => {
-    for (const k of ["q", "kind", "camera", "date_from", "date_to", "sort"]) form[k].value = "";
-    form.requestSubmit();
+    clearFilters(form);
+    apply();
   };
   showSearchNote();
   await load();
 }
+const labelIcon = (label) => /người/i.test(label) ? "person" : /chó|mèo/i.test(label) ? "paw" : /xe máy|xe đạp/i.test(label) ? "bike" : "car";
 function eventBadge(e) {
-  if (e.kind === "zone") return `<span class="badge danger">\u26A0 ${esc(e.label)}</span>`;
-  return e.person_id ? `<span class="badge ok">${esc(e.label)}</span>` : `<span class="badge warn">Ng\u01B0\u1EDDi l\u1EA1</span>`;
+  if (e.kind === "zone") return `<span class="what">${icon(labelIcon(e.label))}<span>${esc(e.label)}</span></span>`;
+  return `<span class="what ${e.person_id ? "" : "stranger"}">${icon("face")}<span>${e.person_id ? esc(e.label) : "Ng\u01B0\u1EDDi l\u1EA1"}</span></span>`;
 }
-function eventCardHtml(e) {
-  const dur = e.last_seen - e.ts;
+function eventCardHtml(e, withDate = false) {
   return `<div class="card" data-key="${e.id}"${TV ? ` tabindex="0"` : ""}>
     <div class="thumb">
       <img class="frame" loading="lazy" decoding="async" src="${thumb(e.frame_img)}" alt="">
       <img class="crop ${e.kind === "face" ? "face" : ""}" loading="lazy" src="${img(e.img)}" alt="">
     </div>
     <div class="body">
-      <div class="row">${eventBadge(e)}${e.notified ? `<span class="badge accent" title="\u0110\xE3 g\u1EEDi Telegram">Telegram</span>` : e.note ? `<span class="badge" title="${esc(e.note)}">Kh\xF4ng g\u1EEDi</span>` : ""}</div>
-      <div class="meta"><b>${esc(e.camera_name || e.camera)}</b>${e.zone_name ? ` \xB7 v\xF9ng ${esc(e.zone_name)}` : e.kind === "zone" ? " \xB7 to\xE0n khung h\xECnh" : ""} \xB7 ${fmtTime(e.ts)}${dur >= 60 ? `\u2013${fmtTime(e.last_seen)}` : ""} \xB7 ${fmtDate(e.ts)}</div>
+      <div class="row">${eventBadge(e)}<time>${withDate === true ? `${fmtDate(e.ts).slice(0, 5)} ` : ""}${fmtTime(e.ts)}</time></div>
+      <div class="meta"><span>${esc(e.camera_name || e.camera)}${e.zone_name && e.zone_name !== e.camera_name ? ` \xB7 ${esc(e.zone_name)}` : ""}</span>${e.notified ? `<span class="sent" title="\u0110\xE3 g\u1EEDi Telegram">${icon("sent")}</span>` : ""}</div>
     </div>
   </div>`;
 }
@@ -1629,7 +1725,7 @@ async function openEvent(e, onChange) {
   $modalBody.innerHTML = `
     <div class="modal-head">
       <span>${eventBadge(e)}</span>
-      <button class="icon-btn" id="m-close" aria-label="\u0110\xF3ng">\xD7</button>
+      <button class="icon-btn" id="m-close" aria-label="\u0110\xF3ng">${CLOSE}</button>
     </div>
     <div class="modal-content">
       <div><img class="frame" src="${img(e.frame_img)}" alt="\u1EA2nh to\xE0n c\u1EA3nh"></div>
@@ -1691,12 +1787,10 @@ async function viewPeople() {
   const p = readParams();
   const [people, unknown] = await Promise.all([api("/api/people"), api("/api/events?unknown=true&limit=36")]);
   $view.innerHTML = `
-    <h1>Khu\xF4n m\u1EB7t</h1>
-    <form class="toolbar" id="add">
+    ${pageHead("Khu\xF4n m\u1EB7t")}
+    <form class="inline-form" id="add">
       <input name="pname" placeholder="T\xEAn ng\u01B0\u1EDDi quen, vd: B\u1ED1" required>
       <button class="primary">Th\xEAm ng\u01B0\u1EDDi</button>
-      <span class="grow"></span>
-      <span class="sub" style="margin:0">B\u1EADt \u201CKhu\xF4n m\u1EB7t\u201D cho camera \u1EDF trang Camera</span>
     </form>
     <div id="people">${people.length ? `<div class="people-grid">${people.map((pp) => `
       <div class="person" data-id="${pp.id}">
@@ -1706,8 +1800,8 @@ async function viewPeople() {
           <div class="meta">${pp.faces} \u1EA3nh m\u1EABu${pp.faces < 3 ? ` <span class="badge warn">n\xEAn th\xEAm \u1EA3nh</span>` : ""}</div>
           <div class="meta">${pp.last_seen ? `th\u1EA5y ${ago(pp.last_seen)} \xB7 ${pp.events} l\u1EA7n` : "ch\u01B0a th\u1EA5y l\u1EA7n n\xE0o"}</div>
         </div>
-      </div>`).join("")}</div>` : `<div class="empty">Ch\u01B0a c\xF3 ng\u01B0\u1EDDi quen n\xE0o.</div>`}</div>
-    <div class="panel" style="margin-top:16px">
+      </div>`).join("")}</div>` : `<div class="empty">Ch\u01B0a c\xF3 ng\u01B0\u1EDDi quen n\xE0o. Th\xEAm ng\u01B0\u1EDDi, r\u1ED3i b\u1EADt \u201CKhu\xF4n m\u1EB7t\u201D cho camera \u1EDF trang Camera.</div>`}</div>
+    <div class="panel">
       <h2>Ng\u01B0\u1EDDi l\u1EA1 g\u1EA7n \u0111\xE2y</h2>
       ${unknown.items.length ? `<div class="face-strip">${unknown.items.map((e, i) => `
         <button type="button" class="face-tile" data-i="${i}" title="${esc(camName(e.camera))} \xB7 ${fmtDateTime(e.ts)}">
@@ -1738,14 +1832,14 @@ async function openPerson(pid) {
   $modalBody.innerHTML = `
     <div class="modal-head">
       <b>${esc(pp.name)}</b>
-      <button class="icon-btn" id="m-close" aria-label="\u0110\xF3ng">\xD7</button>
+      <button class="icon-btn" id="m-close" aria-label="\u0110\xF3ng">${CLOSE}</button>
     </div>
     <div class="person-modal">
       <section>
         <h2>\u1EA2nh m\u1EABu (${faces.length})</h2>
         <div class="face-strip">${faces.map((f) => `
-          <div class="face-tile"><img src="${img(f.img)}" alt=""><button type="button" class="x" data-del="${f.id}" aria-label="Xo\xE1 \u1EA3nh">\xD7</button></div>`).join("")}
-          <label class="face-tile add"><input type="file" accept="image/*" multiple hidden id="m-upload"><span>\uFF0B<br>Th\xEAm \u1EA3nh</span></label>
+          <div class="face-tile"><img src="${img(f.img)}" alt=""><button type="button" class="x" data-del="${f.id}" aria-label="Xo\xE1 \u1EA3nh">${CLOSE}</button></div>`).join("")}
+          <label class="face-tile add"><input type="file" accept="image/*" multiple hidden id="m-upload"><span>${icon("plus")}Th\xEAm \u1EA3nh</span></label>
         </div>
         <p class="hint">M\u1ED7i \u1EA3nh n\xEAn c\xF3 m\u1ED9t khu\xF4n m\u1EB7t r\xF5. N\u1EBFu \u1EA3nh c\xF3 nhi\u1EC1u ng\u01B0\u1EDDi, h\u1EC7 th\u1ED1ng l\u1EA5y m\u1EB7t l\u1EDBn nh\u1EA5t.</p>
       </section>
@@ -1855,7 +1949,7 @@ async function loadSessions() {
       <div><b>${esc(deviceName(x.agent))}</b>${x.current ? ` <span class="badge ok">Thi\u1EBFt b\u1ECB n\xE0y</span>` : ""}
         <div class="hint" style="margin:0">${x.username !== (me == null ? void 0 : me.username) ? `<b>${esc(x.username)}</b> \xB7 ` : ""}${x.location ? `${esc(x.location)} \xB7 ` : ""}${esc(x.ip)} \xB7 m\u1EDF l\u1EA7n cu\u1ED1i ${esc(ago(x.last_seen))} \xB7 \u0111\u0103ng nh\u1EADp ${esc(fmtDate(x.created_at))}</div></div>
       <div class="session-actions">
-        <button type="button" class="${x.current ? "" : "danger"}" data-sid="${esc(x.id)}" data-current="${x.current ? 1 : ""}">\u0110\u0103ng xu\u1EA5t</button>
+        <button type="button" data-sid="${esc(x.id)}" data-current="${x.current ? 1 : ""}">\u0110\u0103ng xu\u1EA5t</button>
         ${canLock(x) ? `<button type="button" class="danger" data-lock="${x.user_id}" data-name="${esc(x.username)}">Kho\xE1 t\xE0i kho\u1EA3n</button>` : ""}
       </div>
     </div>`).join("") || `<span class="hint">Kh\xF4ng c\xF3 phi\xEAn n\xE0o.</span>`;
@@ -1978,7 +2072,8 @@ async function viewSettings() {
   };
   const features = (c) => [c.lpr_enabled && "Bi\u1EC3n s\u1ED1", c.face_enabled && "Khu\xF4n m\u1EB7t", c.zones && `${c.zones} v\xF9ng`].filter(Boolean);
   $view.innerHTML = `
-    <h1>C\xE0i \u0111\u1EB7t</h1>
+    ${pageHead("C\xE0i \u0111\u1EB7t")}
+    <nav class="set-nav" id="set-nav" aria-label="M\u1EE5c c\xE0i \u0111\u1EB7t"></nav>
     <form id="settings">
       <div class="panel settings">
         <h2>G\u1EEDi Telegram theo t\u1EEBng camera</h2>
@@ -2125,6 +2220,7 @@ async function viewSettings() {
       <div class="save-bar"><button class="primary">L\u01B0u c\xE0i \u0111\u1EB7t</button></div>
     </form>`;
   loadSessions();
+  settingsNav();
   const form = document.getElementById("settings");
   form.querySelectorAll("[data-mode]").forEach((cb) => cb.onchange = () => {
     var _a;
@@ -2249,6 +2345,21 @@ ${r.reply}`);
     viewSettings();
   });
 }
+function settingsNav() {
+  const nav = document.getElementById("set-nav"), parts = [...document.querySelectorAll("#settings .panel")];
+  nav.innerHTML = parts.map((el, i) => `<button type="button" data-i="${i}">${el.querySelector("h2").textContent}</button>`).join("");
+  const links = [...nav.children];
+  links.forEach((b, i) => b.onclick = () => parts[i].scrollIntoView({ behavior: "smooth", block: "start" }));
+  if (!window.IntersectionObserver) return;
+  const seenParts = /* @__PURE__ */ new Set();
+  const io = new IntersectionObserver((list) => {
+    list.forEach((x) => seenParts[x.isIntersecting ? "add" : "delete"](x.target));
+    const on = parts.findIndex((el) => seenParts.has(el));
+    links.forEach((b, i) => b.classList.toggle("on", i === on));
+    if (on >= 0 && nav.scrollWidth > nav.clientWidth) nav.scrollLeft = links[on].offsetLeft - links[0].offsetLeft;
+  }, { rootMargin: "-90px 0px -50% 0px" });
+  parts.forEach((el) => io.observe(el));
+}
 const PB_SPANS = [[86400, "24 gi\u1EDD"], [7200, "2 gi\u1EDD"], [1200, "20 ph\xFAt"]];
 const PB_SPEEDS = [1, 2, 4, 8, 16];
 const dayStartTs = (date) => (/* @__PURE__ */ new Date(`${date}T00:00:00`)).getTime() / 1e3;
@@ -2261,7 +2372,7 @@ const motionLevel = (m) => m == null ? 0 : m >= 10 ? 3 : m >= 4 ? 2 : m >= 1.5 ?
 async function viewPlayback() {
   const p = readParams();
   if (!cameras.length) {
-    $view.innerHTML = `<h1>Xem l\u1EA1i</h1><div class="empty">Ch\u01B0a c\xF3 camera n\xE0o. Th\xEAm camera \u1EDF trang <a href="#/cameras">Camera</a>.</div>`;
+    $view.innerHTML = `${pageHead("Xem l\u1EA1i")}<div class="empty">Ch\u01B0a c\xF3 camera n\xE0o. Th\xEAm camera \u1EDF trang <a href="#/cameras">Camera</a>.</div>`;
     return;
   }
   const recording = (id) => {
@@ -2292,19 +2403,19 @@ async function viewPlayback() {
   const picked = /* @__PURE__ */ new Set();
   let live = null, liveTimer = null;
   $view.innerHTML = `
-    <h1 class="pb-title">Xem l\u1EA1i</h1>
-    <div class="toolbar pb-bar">
-      ${prevPage ? `<button type="button" class="pb-return" id="pb-return" aria-label="Quay l\u1EA1i trang tr\u01B0\u1EDBc">\u2039</button>` : ""}
-      <select id="pb-cam" aria-label="Camera">${cameras.map((c) => `<option value="${esc(c.id)}" ${c.id === cam ? "selected" : ""}>${esc(c.name)}${c.record_enabled ? "" : " (ch\u1EC9 tr\u1EF1c ti\u1EBFp)"}</option>`).join("")}</select>
-      <button type="button" id="pb-live" class="pb-live-btn" title="Xem tr\u1EF1c ti\u1EBFp lu\u1ED3ng camera">Tr\u1EF1c ti\u1EBFp</button>
+    <header class="pb-bar">
+      ${prevPage ? `<button type="button" class="pb-return icon-btn" id="pb-return" aria-label="Quay l\u1EA1i trang tr\u01B0\u1EDBc">${icon("left")}</button>` : ""}
+      <h1 class="pb-cam"><select id="pb-cam" aria-label="Camera">${cameras.map((c) => `<option value="${esc(c.id)}" ${c.id === cam ? "selected" : ""}>${esc(c.name)}${c.record_enabled ? "" : " (ch\u1EC9 tr\u1EF1c ti\u1EBFp)"}</option>`).join("")}</select></h1>
       <span class="pb-day">
-        <button type="button" id="pb-prev" aria-label="Ng\xE0y tr\u01B0\u1EDBc">\u2039</button>
-        <button type="button" id="pb-date" class="pb-date-btn" aria-label="Ch\u1ECDn ng\xE0y" aria-haspopup="dialog">${fmtDate(dayStartTs(date))}</button>
+        <button type="button" class="icon-btn" id="pb-prev" aria-label="Ng\xE0y tr\u01B0\u1EDBc">${icon("left")}</button>
+        <button type="button" id="pb-date" class="pb-date-btn" aria-label="Ch\u1ECDn ng\xE0y" aria-haspopup="dialog">${fmtDayLabel(dayStartTs(date))}</button>
         <div class="pb-cal" id="pb-cal" role="dialog" aria-label="Ch\u1ECDn ng\xE0y" hidden></div>
-        <button type="button" id="pb-next" aria-label="Ng\xE0y sau">\u203A</button>
+        <button type="button" class="icon-btn" id="pb-next" aria-label="Ng\xE0y sau">${icon("right")}</button>
       </span>
-    </div>
+      <button type="button" id="pb-live" class="pb-live-btn" title="Xem tr\u1EF1c ti\u1EBFp lu\u1ED3ng camera">Tr\u1EF1c ti\u1EBFp</button>
+    </header>
     <div class="pb" id="pb">
+      <div class="pb-main">
       <div class="pb-screen" id="pb-screen">
         <video class="on" playsinline muted preload="auto"></video>
         <video playsinline muted preload="auto"></video>
@@ -2314,23 +2425,25 @@ async function viewPlayback() {
         <div class="pb-msg" id="pb-msg"></div>
       </div>
       <div class="pb-controls">
-        <button type="button" id="pb-back" title="L\xF9i 10 gi\xE2y">\u221210s</button>
-        <button type="button" id="pb-play" class="primary" aria-label="Ph\xE1t / t\u1EA1m d\u1EEBng">\u25B6</button>
-        <button type="button" id="pb-fwd" title="T\u1EDBi 10 gi\xE2y">+10s</button>
         <button type="button" id="pb-speed" title="T\u1ED1c \u0111\u1ED9 ph\xE1t">1\xD7</button>
+        <button type="button" id="pb-snap" title="Ch\u1EE5p \u1EA3nh khung h\xECnh" aria-label="Ch\u1EE5p \u1EA3nh khung h\xECnh">${icon("photo")}</button>
         <span class="grow"></span>
-        <button type="button" id="pb-talk" class="pb-talk" title="N\xF3i qua loa camera" hidden>\u{1F399}</button>
-        <button type="button" id="pb-snap" title="Ch\u1EE5p \u1EA3nh khung h\xECnh">\u{1F4F7}</button>
-        <button type="button" id="pb-mute" title="B\u1EADt / t\u1EAFt ti\u1EBFng">\u{1F507}</button>
-        <a id="pb-dl" download title="T\u1EA3i \u0111o\u1EA1n 1 ph\xFAt \u0111ang xem"><button type="button">\u2913</button></a>
-        <button type="button" id="pb-full" title="To\xE0n m\xE0n h\xECnh">\u26F6</button>
+        <button type="button" id="pb-back" title="L\xF9i 10 gi\xE2y" aria-label="L\xF9i 10 gi\xE2y">${icon("back10")}</button>
+        <button type="button" id="pb-play" class="primary" aria-label="Ph\xE1t / t\u1EA1m d\u1EEBng">${icon("play")}</button>
+        <button type="button" id="pb-fwd" title="T\u1EDBi 10 gi\xE2y" aria-label="T\u1EDBi 10 gi\xE2y">${icon("fwd10")}</button>
+        <span class="grow"></span>
+        <button type="button" id="pb-talk" class="pb-talk" title="N\xF3i qua loa camera" aria-label="N\xF3i qua loa camera" hidden>${icon("mic")}</button>
+        <button type="button" id="pb-mute" title="B\u1EADt / t\u1EAFt ti\u1EBFng" aria-label="B\u1EADt / t\u1EAFt ti\u1EBFng">${icon("mute")}</button>
+        <a id="pb-dl" download title="T\u1EA3i \u0111o\u1EA1n 1 ph\xFAt \u0111ang xem"><button type="button" aria-label="T\u1EA3i \u0111o\u1EA1n 1 ph\xFAt \u0111ang xem">${icon("download")}</button></a>
+        <button type="button" id="pb-full" title="To\xE0n m\xE0n h\xECnh" aria-label="To\xE0n m\xE0n h\xECnh">${icon("expand")}</button>
       </div>
-      <div class="pb-timeline" id="pb-tl"><canvas></canvas><div class="pb-needle"></div>
+      <div class="pb-timeline" id="pb-tl" title="C\u1ED9t cao = ph\xFAt \u0111\xF3 c\xF3 nhi\u1EC1u chuy\u1EC3n \u0111\u1ED9ng; v\u1EA1ch d\u01B0\u1EDBi = c\xF3 video (t\xEDm: tr\xEAn S3). K\xE9o \u0111\u1EC3 tua."><canvas></canvas><div class="pb-needle"></div>
         <button type="button" class="pb-zoom" id="pb-zoom" title="\u0110\u1ED9 d\xE0i thanh th\u1EDDi gian">2 gi\u1EDD</button></div>
-      <p class="hint pb-norec">Camera n\xE0y kh\xF4ng b\u1EADt ghi h\xECnh n\xEAn ch\u1EC9 xem tr\u1EF1c ti\u1EBFp. Mu\u1ED1n xem l\u1EA1i th\xEC v\xE0o trang <a href="#/cameras">Camera</a>, tick \u201CGhi h\xECnh\u201D r\u1ED3i b\u1EA5m L\u01B0u.</p>
+      <p class="hint pb-norec">Camera n\xE0y kh\xF4ng b\u1EADt ghi h\xECnh n\xEAn ch\u1EC9 xem tr\u1EF1c ti\u1EBFp. Mu\u1ED1n xem l\u1EA1i th\xEC v\xE0o trang <a href="#/cameras">Camera</a>, b\u1EADt \u201CGhi h\xECnh\u201D r\u1ED3i b\u1EA5m L\u01B0u.</p>
+      </div>
       <section class="pb-list">
         <div class="pb-list-head">
-          <button type="button" id="pb-list-back" class="ghost" hidden>\u2039 C\xE1c gi\u1EDD</button>
+          <button type="button" id="pb-list-back" class="ghost" hidden>${icon("left")}<span>C\xE1c gi\u1EDD</span></button>
           <h2 id="pb-list-title"></h2>
           <span class="grow"></span>
           ${(me == null ? void 0 : me.is_admin) ? `<button type="button" id="pb-sel" class="ghost">Ch\u1ECDn \u0111\u1EC3 xo\xE1</button>` : ""}
@@ -2377,7 +2490,7 @@ async function viewPlayback() {
     var _a;
     const w = tl.clientWidth, h = tl.clientHeight, dpr = window.devicePixelRatio || 1;
     if (!w) return;
-    if (canvas.width !== Math.round(w * dpr)) {
+    if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
       canvas.width = Math.round(w * dpr);
       canvas.height = Math.round(h * dpr);
     }
@@ -2389,19 +2502,21 @@ async function viewPlayback() {
     const center = pos != null ? pos : day0() + 43200;
     const t0 = center - span / 2, k = w / span;
     const X = (t) => (t - t0) * k;
-    ctx.fillStyle = color("--surface-2");
+    ctx.fillStyle = color("--bg");
     if (X(day0()) > 0) ctx.fillRect(0, 0, X(day0()), h);
     if (X(day0() + 86400) < w) ctx.fillRect(X(day0() + 86400), 0, w - X(day0() + 86400), h);
+    const base = h - 25;
     for (const [a, b, onS3] of ranges()) {
       if (b < t0 || a > t0 + span) continue;
-      ctx.fillStyle = color(onS3 ? "--lane-4" : "--accent");
-      ctx.fillRect(X(a), 8, Math.max(2, X(b) - X(a)), h - 34);
+      ctx.fillStyle = color(onS3 ? "--lane-4" : "--tl-rec");
+      ctx.fillRect(X(a), base, Math.max(2, X(b) - X(a)), 3);
     }
     for (const s of segs) {
       const lv = motionLevel(s.m);
-      if (lv < 2 || s.t + s.d < t0 || s.t > t0 + span) continue;
-      ctx.fillStyle = color(lv === 3 ? "--danger" : "--warn");
-      ctx.fillRect(X(s.t), h - 33, Math.max(2, X(s.t + s.d) - X(s.t)), 7);
+      if (!lv || s.t + s.d < t0 || s.t > t0 + span) continue;
+      const wide = X(s.t + s.d) - X(s.t), tall = [0, 0.22, 0.55, 1][lv] * (base - 7);
+      ctx.fillStyle = color(["", "--tl-rec", "--tl-mid", "--tl-high"][lv]);
+      ctx.fillRect(X(s.t), base - 2 - tall, Math.max(1.5, wide - (wide > 4 ? 1.5 : 0)), tall);
     }
     const [minor, major] = span >= 86400 ? [3600, 3 * 3600] : span >= 7200 ? [600, 1800] : [60, 300];
     ctx.fillStyle = color("--muted");
@@ -2413,10 +2528,10 @@ async function viewPlayback() {
       const x = Math.round(X(t)) + 0.5, isMajor = Math.round(t - day0()) % major === 0;
       ctx.globalAlpha = isMajor ? 0.9 : 0.4;
       ctx.beginPath();
-      ctx.moveTo(x, h - 24);
-      ctx.lineTo(x, h - (isMajor ? 15 : 19));
+      ctx.moveTo(x, h - 19);
+      ctx.lineTo(x, h - (isMajor ? 15 : 17));
       ctx.stroke();
-      if (isMajor) ctx.fillText(fmtTime(t), x, h - 3);
+      if (isMajor) ctx.fillText(fmtTime(t), x, h - 4);
     }
     ctx.globalAlpha = 1;
     $("pb-clock").textContent = live ? `Tr\u1EF1c ti\u1EBFp \xB7 ${fmtTimeSec(Date.now() / 1e3)}` : pos ? `${fmtTimeSec(pos)} \xB7 ${fmtDate(pos)}${((_a = segs[cur]) == null ? void 0 : _a.s3) ? " \xB7 S3" : ""}` : fmtDate(day0());
@@ -2579,7 +2694,7 @@ async function viewPlayback() {
     selecting = false;
     picked.clear();
     setParams("#/playback", { camera: cam, date });
-    $("pb-date").textContent = fmtDate(dayStartTs(date));
+    $("pb-date").textContent = fmtDayLabel(dayStartTs(date));
     $("pb-next").disabled = isToday();
     renderList();
   }
@@ -2885,7 +3000,7 @@ async function viewPlayback() {
       setTimeout(() => {
         if (!v.paused || v !== video || live || needTap) return;
         needTap = true;
-        showMsg("\u25B6 Ch\u1EA1m v\xE0o \u0111\xE2y \u0111\u1EC3 xem");
+        showMsg("Ch\u1EA1m v\xE0o \u0111\xE2y \u0111\u1EC3 xem");
       }, 400);
     };
     v.play().catch((e) => {
@@ -2897,10 +3012,10 @@ async function viewPlayback() {
   function setMuted(m) {
     muted = m;
     for (const v of [...vids, liveV]) v.muted = m;
-    $("pb-mute").textContent = m ? "\u{1F507}" : "\u{1F50A}";
+    setIcon($("pb-mute"), m ? "mute" : "sound");
   }
   const syncPlayBtn = () => {
-    $("pb-play").textContent = shown().paused ? "\u25B6" : "\u275A\u275A";
+    setIcon($("pb-play"), shown().paused ? "play" : "pause");
   };
   let lastT = 0;
   function moving(v) {
@@ -3034,7 +3149,7 @@ async function viewPlayback() {
       if (!navigator.canShare({ files: [dlFile.file] })) return void window.open(url, "_blank");
       await navigator.share({ files: [dlFile.file] });
     } catch (err) {
-      if (err.name === "NotAllowedError") toast("\u0110\xE3 t\u1EA3i xong, b\u1EA5m \u2913 l\u1EA7n n\u1EEFa \u0111\u1EC3 l\u01B0u.");
+      if (err.name === "NotAllowedError") toast("\u0110\xE3 t\u1EA3i xong, b\u1EA5m n\xFAt t\u1EA3i l\u1EA7n n\u1EEFa \u0111\u1EC3 l\u01B0u.");
       else if (err.name !== "AbortError") toast(`Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c video: ${err.message}`);
     }
   };
@@ -3073,7 +3188,7 @@ async function viewPlayback() {
     pb.classList.toggle("immersive", on);
     pb.classList.remove("bare");
     document.documentElement.classList.toggle("pb-lock", on);
-    $("pb-full").textContent = on ? "\u2715" : "\u26F6";
+    setIcon($("pb-full"), on ? "shrink" : "expand");
     $("pb-full").title = on ? "Tho\xE1t to\xE0n m\xE0n h\xECnh" : "To\xE0n m\xE0n h\xECnh";
     if (on && !auto && pb.requestFullscreen && !document.fullscreenElement) {
       pb.requestFullscreen().then(() => {
@@ -3175,7 +3290,7 @@ async function viewPlayback() {
     document.removeEventListener("pointerdown", calOutside, true);
   };
   const calOutside = (e) => {
-    if (!cal.contains(e.target) && e.target !== $("pb-date")) closeCal();
+    if (!cal.contains(e.target) && !$("pb-date").contains(e.target)) closeCal();
   };
   async function renderCal() {
     const map = await calData();
@@ -3193,9 +3308,9 @@ async function viewPlayback() {
     const thisMonth = y === (/* @__PURE__ */ new Date()).getFullYear() && m === (/* @__PURE__ */ new Date()).getMonth();
     cal.innerHTML = `
       <div class="pb-cal-head">
-        <button type="button" data-step="-1" aria-label="Th\xE1ng tr\u01B0\u1EDBc">\u2039</button>
+        <button type="button" data-step="-1" aria-label="Th\xE1ng tr\u01B0\u1EDBc">${icon("left")}</button>
         <b>Th\xE1ng ${m + 1}/${y}</b>
-        <button type="button" data-step="1" aria-label="Th\xE1ng sau" ${thisMonth ? "disabled" : ""}>\u203A</button>
+        <button type="button" data-step="1" aria-label="Th\xE1ng sau" ${thisMonth ? "disabled" : ""}>${icon("right")}</button>
       </div>
       <div class="pb-cal-grid">${["T2", "T3", "T4", "T5", "T6", "T7", "CN"].map((w) => `<small>${w}</small>`).join("")}${cells.join("")}</div>
       <div class="pb-cal-foot"><span><i class="dot"></i>C\xF3 video <i class="dot s3"></i>C\xF3 tr\xEAn S3</span><button type="button" data-today>H\xF4m nay</button></div>`;
@@ -3414,7 +3529,7 @@ async function viewPlayback() {
       if (talk !== T) return;
       if (m.type === "ready") {
         setTalkBtn("on");
-        toast("\u0110ang n\xF3i qua loa camera. B\u1EA5m \u{1F399} l\u1EA7n n\u1EEFa \u0111\u1EC3 t\u1EAFt micro.");
+        toast("\u0110ang n\xF3i qua loa camera. B\u1EA5m n\xFAt micro l\u1EA7n n\u1EEFa \u0111\u1EC3 t\u1EAFt.");
       } else if (m.type === "error") {
         stopTalk();
         toast(m.msg);
@@ -3723,7 +3838,7 @@ function playLiveOnce(v, cam, { onMsg = () => {
 }
 async function viewLive() {
   if (!cameras.length) {
-    $view.innerHTML = `<h1>Xem</h1><div class="empty">Ch\u01B0a c\xF3 camera n\xE0o. Th\xEAm camera \u1EDF trang <a href="#/cameras">Camera</a>.</div>`;
+    $view.innerHTML = `${pageHead("Xem")}<div class="empty">Ch\u01B0a c\xF3 camera n\xE0o. Th\xEAm camera \u1EDF trang <a href="#/cameras">Camera</a>.</div>`;
     return;
   }
   const canFull = !!document.documentElement.requestFullscreen;
@@ -3736,23 +3851,27 @@ async function viewLive() {
   if (!LAYOUTS[layout]) layout = 0;
   let page = 0;
   $view.innerHTML = `
-    <div class="head-row live-head"><h1>Xem tr\u1EF1c ti\u1EBFp</h1><div class="head-actions">
+    ${pageHead("Xem", `
       ${cameras.length > 2 ? `<div class="live-layout" role="group" aria-label="B\u1ED1 c\u1EE5c">${[[0, "T\u1EF1 \u0111\u1ED9ng"], [2, "2"], [4, "4"], [6, "6"]].map(([n, t]) => `<button type="button" data-layout="${n}"${n ? ` aria-label="${n} camera"` : ""}>${t}</button>`).join("")}</div>` : ""}
-      <span class="live-pages" hidden><button type="button" data-page="-1" aria-label="Trang tr\u01B0\u1EDBc">\u2039</button><span></span><button type="button" data-page="1" aria-label="Trang sau">\u203A</button></span>
-      ${cameras.length > 1 && !(me == null ? void 0 : me.open) && !TV ? `<button type="button" id="live-sort">\u2195 S\u1EAFp x\u1EBFp</button>` : ""}${APP ? `<button type="button" id="live-pip">\u29C9 Thu nh\u1ECF g\xF3c m\xE0n h\xECnh</button>` : ""}${canFull || APP ? `<button type="button" id="live-full">\u26F6 To\xE0n m\xE0n h\xECnh</button>` : ""}<button type="button" id="live-all">\u25B6 Ph\xE1t t\u1EA5t c\u1EA3</button></div></div>
+      <span class="live-pages" hidden><button type="button" class="icon-btn" data-page="-1" aria-label="Trang tr\u01B0\u1EDBc">${icon("left")}</button><span></span><button type="button" class="icon-btn" data-page="1" aria-label="Trang sau">${icon("right")}</button></span>
+      ${cameras.length > 1 && !(me == null ? void 0 : me.open) && !TV ? `<button type="button" class="icon-btn" id="live-sort" title="S\u1EAFp x\u1EBFp camera" aria-label="S\u1EAFp x\u1EBFp camera">${icon("sort")}</button>` : ""}
+      ${APP ? `<button type="button" id="live-pip">${icon("pip")}<span>Thu nh\u1ECF g\xF3c m\xE0n h\xECnh</span></button>` : ""}
+      ${canFull || APP ? `<button type="button" class="${TV ? "" : "icon-btn"}" id="live-full" title="To\xE0n m\xE0n h\xECnh" aria-label="To\xE0n m\xE0n h\xECnh">${icon("expand")}${TV ? "<span>To\xE0n m\xE0n h\xECnh</span>" : ""}</button>` : ""}
+      <button type="button" class="primary" id="live-all"></button>`)}
     <div class="live-grid">${cameras.map((c) => `
       <article class="live-tile" data-cam="${esc(c.id)}"${TV ? ` tabindex="0" aria-label="${esc(c.name)}"` : ""}>
         <video playsinline muted></video>
         ${ONE_VIDEO ? `<img class="live-still" alt="" hidden>` : ""}
         <div class="live-msg"></div>
-        <button type="button" class="live-play" aria-label="Xem tr\u1EF1c ti\u1EBFp ${esc(c.name)}"${TV ? ` tabindex="-1"` : ""}>\u25B6</button>
-        <header>
+        <span class="live-age"></span>
+        <footer>
           <div class="live-name"><b>${esc(c.name)}</b>${c.location ? `<small>${esc(c.location)}</small>` : ""}</div>
-          <a class="live-open" href="#/playback?camera=${encodeURIComponent(c.id)}&live=1"${TV ? ` tabindex="-1"` : ""}>M\u1EDF \u203A</a>
-        </header>
-        <button type="button" class="live-stop" aria-label="D\u1EEBng"${TV ? ` tabindex="-1"` : ""}>\u25A0</button>
-        <button type="button" class="live-snap" aria-label="Ch\u1EE5p \u1EA3nh ${esc(c.name)}" title="Ch\u1EE5p \u1EA3nh"${TV ? ` tabindex="-1"` : ""}>\u{1F4F7}</button>
-        <span class="live-sound" hidden>\u{1F50A}</span>
+          <button type="button" class="live-sound" aria-label="B\u1EADt / t\u1EAFt ti\u1EBFng ${esc(c.name)}" title="Ti\u1EBFng"${TV ? ` tabindex="-1"` : ""}>${icon("mute")}</button>
+          <button type="button" class="live-snap" aria-label="Ch\u1EE5p \u1EA3nh ${esc(c.name)}" title="Ch\u1EE5p \u1EA3nh"${TV ? ` tabindex="-1"` : ""}>${icon("photo")}</button>
+          <button type="button" class="live-stop" aria-label="D\u1EEBng ${esc(c.name)}" title="D\u1EEBng"${TV ? ` tabindex="-1"` : ""}>${icon("stop")}</button>
+          <button type="button" class="live-play" aria-label="Xem tr\u1EF1c ti\u1EBFp ${esc(c.name)}" title="Ph\xE1t t\u1EA1i ch\u1ED7"${TV ? ` tabindex="-1"` : ""}>${icon("play")}</button>
+          <a class="live-open" href="#/playback?camera=${encodeURIComponent(c.id)}&live=1" aria-label="M\u1EDF ${esc(c.name)}" title="M\u1EDF camera, xem l\u1EA1i"${TV ? ` tabindex="-1"` : ""}>${icon("open")}</a>
+        </footer>
       </article>`).join("")}</div>`;
   const grid = $view.querySelector(".live-grid");
   const tiles = [...grid.querySelectorAll(".live-tile")];
@@ -3771,15 +3890,16 @@ async function viewLive() {
     }
   };
   const syncAll = () => {
-    allBtn.textContent = players.size ? "\u25A0 D\u1EEBng t\u1EA5t c\u1EA3" : "\u25B6 Ph\xE1t t\u1EA5t c\u1EA3";
+    setIcon(allBtn, players.size ? "stop" : "play", players.size ? "D\u1EEBng t\u1EA5t c\u1EA3" : "Ph\xE1t t\u1EA5t c\u1EA3");
     if (players.size) keepAwake();
     else wake == null ? void 0 : wake.release().catch(() => {
     });
   };
+  syncAll();
   const setSound = (tile) => tiles.forEach((t) => {
     const has = t === tile;
     t.classList.toggle("sound", has);
-    t.querySelector(".live-sound").hidden = !has;
+    setIcon(t.querySelector(".live-sound"), has ? "sound" : "mute");
     t.querySelector("video").muted = !has;
   });
   const start = (tile) => {
@@ -3810,7 +3930,7 @@ async function viewLive() {
     players.delete(tile);
     tile.classList.remove("playing", "sound");
     tile.querySelector(".live-msg").textContent = "";
-    tile.querySelector(".live-sound").hidden = true;
+    setIcon(tile.querySelector(".live-sound"), "mute");
     if (zoomed === tile) zoom(null);
     syncAll();
   };
@@ -3935,7 +4055,7 @@ async function viewLive() {
   });
   const onFull = () => {
     var _a;
-    if (fullBtn) fullBtn.textContent = document.fullscreenElement ? "\u2715 Tho\xE1t to\xE0n m\xE0n h\xECnh" : "\u26F6 To\xE0n m\xE0n h\xECnh";
+    if (fullBtn) setIcon(fullBtn, document.fullscreenElement ? "shrink" : "expand", TV ? document.fullscreenElement ? "Tho\xE1t to\xE0n m\xE0n h\xECnh" : "To\xE0n m\xE0n h\xECnh" : "");
     fit();
     if (TV && isFull() && !grid.contains(document.activeElement)) (_a = zoomed || onPage()[0]) == null ? void 0 : _a.focus({ preventScroll: true });
   };
@@ -3959,6 +4079,7 @@ async function viewLive() {
   });
   tiles.forEach((tile) => {
     tile.querySelector(".live-play").onclick = () => start(tile);
+    tile.querySelector(".live-sound").onclick = () => setSound(tile.classList.contains("sound") ? null : tile);
     tile.querySelector(".live-stop").onclick = (e) => {
       e.stopPropagation();
       stop(tile);
@@ -3971,7 +4092,7 @@ async function viewLive() {
       if (e.target.closest("a, button")) return;
       if (APP && zoomed === tile) return appCall("pip", tile.dataset.cam);
       if (TV) return zoom(zoomed === tile ? null : tile);
-      if (!players.has(tile)) return;
+      if (!players.has(tile)) return start(tile);
       if (!players.get(tile).ok()) return start(tile);
       setSound(tile.classList.contains("sound") ? null : tile);
     };
@@ -4043,13 +4164,36 @@ async function viewLive() {
   };
   document.addEventListener("keydown", onKey);
   const today = isoDate(/* @__PURE__ */ new Date());
-  tiles.forEach(async (tile) => {
+  const loadPoster = async (tile) => {
     var _a;
-    if (!((_a = cameras.find((c) => c.id === tile.dataset.cam)) == null ? void 0 : _a.record_enabled)) return;
-    const segs = await api(`/api/recordings/${encodeURIComponent(tile.dataset.cam)}/${today}`).catch(() => []);
+    if (players.has(tile) || tile.classList.contains("off")) return;
+    const id = encodeURIComponent(tile.dataset.cam), v = tile.querySelector("video"), age = tile.querySelector(".live-age");
+    const r = await fetch(`/api/live/${id}/poster`).catch(() => null);
+    if (!document.body.contains(tile)) return;
+    if (r == null ? void 0 : r.ok) {
+      const url = URL.createObjectURL(await r.blob()), old = tile.poster;
+      const im = new Image();
+      im.onload = () => {
+        v.poster = tile.poster = url;
+        if (old) URL.revokeObjectURL(old);
+      };
+      im.src = url;
+      age.textContent = fmtTimeSec(Number(r.headers.get("X-At")) || Date.now() / 1e3);
+      return;
+    }
+    if (v.poster || !((_a = cameras.find((c) => c.id === tile.dataset.cam)) == null ? void 0 : _a.record_enabled)) return;
+    const segs = await api(`/api/recordings/${id}/${today}`).catch(() => []);
     const last = [...segs].reverse().find((x) => x.th);
-    if (last) tile.querySelector("video").poster = `/rec/${encodeURIComponent(tile.dataset.cam)}/${today}/${last.f.slice(0, -4)}.jpg`;
-  });
+    if (last) {
+      v.poster = `/rec/${id}/${today}/${last.f.slice(0, -4)}.jpg`;
+      age.textContent = fmtTime(last.t);
+    }
+  };
+  if (!TV) tiles.forEach(loadPoster);
+  if (!TV) refreshTimer = setInterval(() => {
+    if (document.hidden || $modal.open) return;
+    if (!isFull()) tiles.forEach(loadPoster);
+  }, 3e4);
   let resume = [];
   const onVis = () => {
     if (document.hidden) {
@@ -4097,6 +4241,7 @@ async function viewLive() {
     wake == null ? void 0 : wake.release().catch(() => {
     });
     players.forEach((p) => p.stop());
+    tiles.forEach((t) => t.poster && URL.revokeObjectURL(t.poster));
   };
 }
 function openCameraOrder() {
@@ -4104,10 +4249,10 @@ function openCameraOrder() {
   $modalBody.innerHTML = `
     <div class="modal-head">
       <b>S\u1EAFp x\u1EBFp camera</b>
-      <button class="icon-btn" id="co-close" aria-label="\u0110\xF3ng">\xD7</button>
+      <button class="icon-btn" id="co-close" aria-label="\u0110\xF3ng">${CLOSE}</button>
     </div>
     <form id="co-form" class="zone-form cam-form">
-      <p class="hint" style="margin:0">K\xE9o <b>\u283F</b> \u0111\u1EC3 \u0111\u1ED5i ch\u1ED7. Th\u1EE9 t\u1EF1 ch\u1EC9 \xE1p d\u1EE5ng cho t\xE0i kho\u1EA3n c\u1EE7a b\u1EA1n.</p>
+      <p class="hint" style="margin:0">K\xE9o m\u1ED9t d\xF2ng \u0111\u1EC3 \u0111\u1ED5i ch\u1ED7. Th\u1EE9 t\u1EF1 ch\u1EC9 \xE1p d\u1EE5ng cho t\xE0i kho\u1EA3n c\u1EE7a b\u1EA1n.</p>
       <div class="cam-order" id="co-list"></div>
       <div class="actions">
         <button class="primary">L\u01B0u</button>
@@ -4117,11 +4262,11 @@ function openCameraOrder() {
   const list = document.getElementById("co-list");
   const render = () => {
     list.innerHTML = order.map((id, i) => `<div class="cam-order-row" data-id="${esc(id)}">
-        <span class="drag-handle" aria-hidden="true">\u283F</span>
+        <span class="drag-handle" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24"><path d="M5 9h14M5 15h14"/></svg></span>
         <b>${i + 1}. ${esc(camName(id))}</b>
-        <button type="button" data-move="top" data-i="${i}" ${i ? "" : "disabled"} aria-label="\u0110\u01B0a ${esc(camName(id))} l\xEAn \u0111\u1EA7u">\u2912</button>
-        <button type="button" data-move="up" data-i="${i}" ${i ? "" : "disabled"} aria-label="\u0110\u01B0a ${esc(camName(id))} l\xEAn">\u25B2</button>
-        <button type="button" data-move="down" data-i="${i}" ${i < order.length - 1 ? "" : "disabled"} aria-label="\u0110\u01B0a ${esc(camName(id))} xu\u1ED1ng">\u25BC</button>
+        <button type="button" data-move="top" data-i="${i}" ${i ? "" : "disabled"} aria-label="\u0110\u01B0a ${esc(camName(id))} l\xEAn \u0111\u1EA7u"><svg class="ic" viewBox="0 0 24 24"><path d="M6 5h12M12 20V9M7.5 13 12 8.5l4.5 4.5"/></svg></button>
+        <button type="button" data-move="up" data-i="${i}" ${i ? "" : "disabled"} aria-label="\u0110\u01B0a ${esc(camName(id))} l\xEAn"><svg class="ic" viewBox="0 0 24 24"><path d="M12 19V6M7 11l5-5 5 5"/></svg></button>
+        <button type="button" data-move="down" data-i="${i}" ${i < order.length - 1 ? "" : "disabled"} aria-label="\u0110\u01B0a ${esc(camName(id))} xu\u1ED1ng"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v13M7 13l5 5 5-5"/></svg></button>
       </div>`).join("");
   };
   let dragRow = null;
@@ -4189,13 +4334,13 @@ function openViewer(items, start = 0) {
       <div class="viewer-bar">
         <span class="viewer-count">${items.length > 1 ? `${i + 1}/${items.length}` : ""}</span>
         <span class="viewer-cap">${esc(it.caption || "")}</span>
-        <button type="button" class="icon-btn" data-vclose aria-label="\u0110\xF3ng">\xD7</button>
+        <button type="button" class="icon-btn" data-vclose aria-label="\u0110\xF3ng">${CLOSE}</button>
       </div>
       <div class="viewer-stage ${it.pair ? "pair" : ""}">${(it.pair || [it]).map((p) => `
         <figure><img src="${p.src}" alt="${esc(p.label || it.caption || "")}">${p.label ? `<figcaption>${esc(p.label)}</figcaption>` : ""}</figure>`).join("")}
       </div>
-      ${items.length > 1 ? `<button type="button" class="viewer-nav prev" data-vgo="-1" aria-label="\u1EA2nh tr\u01B0\u1EDBc">\u2039</button>
-        <button type="button" class="viewer-nav next" data-vgo="1" aria-label="\u1EA2nh sau">\u203A</button>` : ""}`;
+      ${items.length > 1 ? `<button type="button" class="viewer-nav prev" data-vgo="-1" aria-label="\u1EA2nh tr\u01B0\u1EDBc">${icon("left")}</button>
+        <button type="button" class="viewer-nav next" data-vgo="1" aria-label="\u1EA2nh sau">${icon("right")}</button>` : ""}`;
     $viewer.querySelector("[data-vclose]").onclick = () => $viewer.close();
     $viewer.querySelectorAll("[data-vgo]").forEach((b) => b.onclick = (e) => {
       e.stopPropagation();
@@ -4231,8 +4376,7 @@ $modalBody.addEventListener("click", (e) => {
 async function viewUsers() {
   const users = await api("/api/users");
   $view.innerHTML = `
-    <h1>Ng\u01B0\u1EDDi d\xF9ng</h1>
-    <div class="toolbar"><button class="primary" type="button" id="u-add">Th\xEAm ng\u01B0\u1EDDi d\xF9ng</button></div>
+    ${pageHead("Ng\u01B0\u1EDDi d\xF9ng", `<button class="primary" type="button" id="u-add">${icon("plus")}<span>Th\xEAm ng\u01B0\u1EDDi</span></button>`)}
     <div class="table-wrap"><table>
       <thead><tr><th>T\xE0i kho\u1EA3n</th><th>\u0110\u01B0\u1EE3c m\u1EDF</th><th>Camera</th><th>D\xF9ng g\u1EA7n nh\u1EA5t</th></tr></thead>
       <tbody>${users.map((u) => `<tr data-uid="${u.id}">
@@ -4241,7 +4385,7 @@ async function viewUsers() {
         <td>${u.cameras.length ? u.cameras.map((c) => esc(camName(c))).join(", ") : "T\u1EA5t c\u1EA3"}</td>
         <td>${u.last_seen ? esc(ago(u.last_seen)) : "\u2014"}</td></tr>`).join("")}</tbody>
     </table></div>
-    <div class="panel settings" style="margin-top:16px">
+    <div class="panel settings">
       <h2>\u0110ang \u0111\u0103ng nh\u1EADp</h2>
       <p class="hint" style="margin:0 0 10px">V\u1ECB tr\xED t\xEDnh theo IP n\xEAn ch\u1EC9 g\u1EA7n \u0111\xFAng, c\u1EE1 t\u1EC9nh/th\xE0nh. Th\u1EA5y thi\u1EBFt b\u1ECB l\u1EA1 th\xEC \u0111\u0103ng xu\u1EA5t thi\u1EBFt b\u1ECB \u0111\xF3 ho\u1EB7c kho\xE1 t\xE0i kho\u1EA3n, r\u1ED3i \u0111\u1ED5i m\u1EADt kh\u1EA9u tr\u01B0\u1EDBc khi m\u1EDF kho\xE1.</p>
       <div id="sessions" class="sessions"><span class="hint">\u0110ang t\u1EA3i\u2026</span></div>
@@ -4263,7 +4407,7 @@ function openUser(u) {
   $modalBody.innerHTML = `
     <div class="modal-head">
       <b>${edit ? esc(u.username) : "Th\xEAm ng\u01B0\u1EDDi d\xF9ng"}</b>
-      <button class="icon-btn" id="u-close" aria-label="\u0110\xF3ng">\xD7</button>
+      <button class="icon-btn" id="u-close" aria-label="\u0110\xF3ng">${CLOSE}</button>
     </div>
     <form id="u-form" class="zone-form cam-form" autocomplete="off">
       ${edit ? "" : `<label>T\xEAn \u0111\u0103ng nh\u1EADp<input name="username" required pattern="[A-Za-z0-9_.\\-]{2,32}" title="2\u201332 k\xFD t\u1EF1: ch\u1EEF kh\xF4ng d\u1EA5u, s\u1ED1, . _ -" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="vd: bao-ve"></label>`}
@@ -4342,7 +4486,7 @@ function openPassword() {
   $modalBody.innerHTML = `
     <div class="modal-head">
       <b>\u0110\u1ED5i m\u1EADt kh\u1EA9u \xB7 ${esc(me.username)}</b>
-      <button class="icon-btn" id="pw-close" aria-label="\u0110\xF3ng">\xD7</button>
+      <button class="icon-btn" id="pw-close" aria-label="\u0110\xF3ng">${CLOSE}</button>
     </div>
     <form id="pw-form" class="zone-form cam-form">
       <input name="username" autocomplete="username" value="${esc(me.username)}" hidden>
@@ -4371,6 +4515,8 @@ function openPassword() {
     $modal.close();
   };
 }
+setTheme(theme());
+document.querySelectorAll("[data-theme-toggle]").forEach((b) => b.onclick = () => setTheme(theme() === "light" ? "dark" : "light"));
 document.querySelectorAll("[data-account]").forEach((b) => b.onclick = openPassword);
 document.querySelector("[data-more]").onclick = () => $sheet.showModal();
 $sheet.addEventListener("click", (e) => {
