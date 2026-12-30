@@ -1,40 +1,105 @@
 # Camera AI
 
-Hệ thống nhận diện cho camera gia đình, chạy trên một máy Linux trong nhà: **đọc biển số xe Việt Nam**, **cảnh báo theo vùng**, **nhận diện khuôn mặt**, **thống kê người qua lại** (kèm tìm kiếm kiểu “áo trắng”, “xe máy vàng”) và **báo qua Telegram**. Có giao diện web dùng tốt trên điện thoại (cài được như app).
+Hệ thống camera cho gia đình, chạy trên một máy Linux trong nhà: **xem trực tiếp**, **ghi hình và xem lại**, **đọc biển số xe Việt Nam**, **cảnh báo theo vùng**, **nhận diện khuôn mặt** và **báo qua Telegram**. Dùng trên web, điện thoại (cài được như app) và Android TV.
 
 Mọi xử lý hình ảnh chạy trên máy của bạn. AI trên mạng (OpenRouter) là **tuỳ chọn**, chỉ dùng để đọc lại những biển số khó mà máy không đọc ra.
 
+![Xem trực tiếp mọi camera](docs/screenshots/xem.webp)
+
+> Hình camera trong mọi ảnh dưới đây đã được làm mờ để bảo vệ quyền riêng tư. Tên camera, biển số, tên người và tài khoản đều là dữ liệu giả.
+
+**Mục lục:** [Ảnh màn hình](#ảnh-màn-hình) · [Tính năng](#tính-năng) · [Cách hoạt động](#cách-hoạt-động) · [Yêu cầu](#yêu-cầu) · [Cài đặt](#cài-đặt) · [Thêm camera](#thêm-camera) · [Điện thoại](#dùng-trên-điện-thoại) · [Android TV](#android-tv) · [Telegram](#telegram) · [AI trên mạng](#ai-trên-mạng-tuỳ-chọn) · [Lưu trữ S3](#lưu-video-cũ-lên-s3-tuỳ-chọn) · [Xem từ xa](#xem-từ-xa) · [Vận hành](#vận-hành)
+
 ## Ảnh màn hình
 
-> Biển số trong ảnh demo được che một nửa, ảnh camera ở trang Cảnh báo được làm mờ để bảo vệ quyền riêng tư.
+### Xem lại, một hoặc hai camera cùng lúc
 
-**Biển số**: các xe đã đọc được, kèm ảnh biển cắt ra và nguồn đọc (OCR trên máy, AI đọc, người dùng sửa)
+Kéo thanh thời gian để tua. Cột cao là phút có nhiều chuyển động. Chọn thêm camera phụ thì hai hình chạy cùng một thời điểm và tua cùng nhau, bấm vào hình nào thì nghe tiếng hình đó.
 
-![Trang Biển số](docs/screenshots/bien-so.jpg)
+![Xem lại hai camera](docs/screenshots/xem-lai.webp)
 
-**Chi tiết một biển số**: biểu đồ có mặt theo ngày và lịch trình ra vào
+### Cảnh báo
 
-![Chi tiết biển số](docs/screenshots/chi-tiet-bien-so.jpg)
+Người, ô tô, xe máy, chó mèo đi vào vùng đã vẽ, người quen và người lạ. Biểu tượng mũi tên là tin đã gửi Telegram.
 
-**Cảnh báo**: người vào vùng, người lạ, người quen, ô tô… kèm trạng thái đã gửi Telegram hay chưa
+![Trang Cảnh báo](docs/screenshots/canh-bao.webp)
 
-![Trang Cảnh báo](docs/screenshots/canh-bao.jpg)
+Tìm bằng cách gõ mô tả, ví dụ “ô tô trắng”, “áo đỏ”, “con chó”:
+
+![Tìm cảnh báo theo mô tả](docs/screenshots/tim-theo-mo-ta.webp)
+
+### Biển số
+
+Các xe đã đọc được, kèm ảnh biển cắt ra và số lần xe đó xuất hiện:
+
+![Trang Biển số](docs/screenshots/bien-so.webp)
+
+Mở một biển để xem xe đó đi qua lúc nào trong từng ngày, và bật **Theo dõi** để nhận tin mỗi lần xe xuất hiện:
+
+![Lịch trình một biển số](docs/screenshots/chi-tiet-bien-so.webp)
+
+### Trên điện thoại
+
+Xem trực tiếp, xem lại, xem lại hai camera, chọn ngày:
+
+![Điện thoại: xem trực tiếp và xem lại](docs/screenshots/dien-thoai-xem.webp)
+
+Cảnh báo, tìm theo mô tả, biển số, lịch trình một xe:
+
+![Điện thoại: cảnh báo và biển số](docs/screenshots/dien-thoai-nhan-dien.webp)
+
+Khuôn mặt, camera, vẽ vùng cảnh báo, cài đặt:
+
+![Điện thoại: khuôn mặt, camera và cài đặt](docs/screenshots/dien-thoai-cai-dat.webp)
+
+### Trên tivi
+
+Điều khiển bằng phím mũi tên trên remote:
+
+![Tivi: xem trực tiếp và xem lại toàn màn hình](docs/screenshots/tivi.webp)
+
+![Tivi: xem lại hai camera và trang cảnh báo](docs/screenshots/tivi-2.webp)
+
+<details>
+<summary><b>Các trang khác:</b> camera, vẽ vùng, khuôn mặt, cài đặt, người dùng, nền sáng</summary>
+
+**Camera**: trạng thái từng camera, vùng cảnh báo đang bật
+
+![Trang Camera](docs/screenshots/camera.webp)
+
+**Vẽ vùng cảnh báo**: kéo các chấm tròn trên hình, chọn loại đối tượng cần báo
+
+![Vẽ vùng cảnh báo](docs/screenshots/vung-canh-bao.webp)
+
+**Khuôn mặt**: người quen và người lạ gần đây
+
+![Trang Khuôn mặt](docs/screenshots/khuon-mat.webp)
 
 **Cài đặt**: chọn loại cảnh báo gửi Telegram cho từng camera, khung giờ gửi
 
-![Trang Cài đặt](docs/screenshots/cai-dat.jpg)
+![Trang Cài đặt](docs/screenshots/cai-dat.webp)
+
+**Người dùng**: tài khoản cho người nhà, thiết bị đang đăng nhập
+
+![Trang Người dùng](docs/screenshots/nguoi-dung.webp)
+
+**Nền sáng**: mặc định là nền tối, đổi được bằng nút mặt trời / mặt trăng
+
+![Nền sáng](docs/screenshots/nen-sang.webp)
+
+</details>
 
 ## Tính năng
 
 | Trang | Làm gì |
 |---|---|
-| **Xem** | Lưới xem trực tiếp mọi camera vừa khít màn hình, phóng to một camera, toàn màn hình; chế độ TV (`?tv=1`) điều khiển bằng phím mũi tên trên remote |
-| **Nhận diện** | Dòng thời gian mọi thứ hệ thống thấy: biển số, người quen, người lạ, cảnh báo vùng. Danh sách xe theo biển (xe máy 2 dòng, ô tô), lịch sử ra vào của từng xe, sửa biển đọc sai, đánh dấu biển cần **theo dõi** (báo Telegram mỗi lần xuất hiện) |
-| **Cảnh báo** | Vẽ vùng trên hình camera, báo khi có người / xe máy / ô tô / chó mèo đi vào, theo khung giờ. Tìm theo mô tả: “áo trắng”, “ô tô đỏ”, “nữ”, “con chó” |
-| **Khuôn mặt** | Thêm ảnh người nhà để nhận ra; người lạ được gom lại để đặt tên sau |
-| **Xem lại** | Ghi hình liên tục (file 1 phút, chép nguyên luồng nên gần như không tốn CPU), xem lại trên web / điện thoại với thanh thời gian kéo để tua như app camera, nút **Trực tiếp** xem luồng camera ngay trên trang (độ trễ ~1–2 giây, có tiếng), phát liền mạch qua các phút, lưới ảnh thu nhỏ theo giờ → phút đánh dấu phút có nhiều thay đổi, tua nhanh tới 16×, tải đoạn video; mở thẳng video từ một lần nhận diện / cảnh báo |
+| **Xem** | Lưới xem trực tiếp mọi camera vừa khít màn hình, độ trễ khoảng 1–2 giây, có tiếng. Phóng to một camera, toàn màn hình, chụp ảnh, tự sắp xếp thứ tự camera. Mất mạng thì tự nối lại |
+| **Xem lại** | Ghi hình liên tục, xem lại với thanh thời gian kéo để tua, phát liền mạch qua các phút, tua nhanh tới 16×. Xem **hai camera cùng lúc** theo cùng một thời điểm. Lưới ảnh thu nhỏ theo giờ → phút, tải đoạn video, chụp ảnh. Nói qua loa camera (camera Xiaomi có loa) |
+| **Cảnh báo** | Vẽ vùng trên hình camera, báo khi có người / xe máy / ô tô / chó mèo đi vào, theo khung giờ. Tìm theo mô tả: “áo trắng”, “ô tô đỏ”, “nữ”, “con chó”. Mở thẳng video lúc xảy ra |
+| **Biển số** | Danh sách xe theo biển (xe máy 2 dòng, ô tô), lịch sử đi qua của từng xe, sửa biển đọc sai, đánh dấu biển cần **theo dõi** (báo Telegram mỗi lần xuất hiện) |
+| **Khuôn mặt** | Thêm ảnh người nhà để nhận ra; người lạ được lưu lại để đặt tên sau |
 | **Camera** | Thêm camera ngay trên web (có hướng dẫn lấy link RTSP từng hãng), bật / tắt tính năng cho từng camera |
-| **Cài đặt** | Telegram, giờ gửi cảnh báo, dung lượng tối đa cho video ghi hình, AI, thiết bị đang đăng nhập |
+| **Cài đặt** | Telegram, giờ gửi cảnh báo, dung lượng tối đa cho video ghi hình, lưu trữ S3, AI |
 | **Người dùng** | Tài khoản cho người nhà, chọn trang và camera mỗi người được xem; xem thiết bị đang đăng nhập, đăng xuất từ xa hoặc khoá |
 
 Camera dùng được: mọi camera có **RTSP** hoặc **ONVIF**, như Dahua, KBVision, Imou, Hikvision, HiLook, EZVIZ, TP-Link Tapo / VIGI, Reolink, Uniview, kể cả qua đầu ghi. Camera **Xiaomi** dùng được qua [go2rtc](https://github.com/AlexxIT/go2rtc) (đăng nhập tài khoản Xiaomi, xem cuối mục *Thêm camera*).
@@ -142,6 +207,28 @@ Mẹo:
 - Camera đọc biển số tốt nhất khi nhìn **chéo dưới 30°** vào chỗ xe đi chậm (cổng), cách 4–8 m, chụp nhanh (shutter 1/250 trở lên) để ban đêm biển không bị nhoè.
 
 **Camera Xiaomi** không có RTSP. Mở giao diện go2rtc qua SSH tunnel (`ssh -L 1984:127.0.0.1:1984 <máy chủ>` rồi vào `http://127.0.0.1:1984`), chọn *Add → Xiaomi*, đăng nhập tài khoản Mi Home và thêm camera. go2rtc ghi vào `go2rtc/go2rtc.yaml`, camera tự hiện trong tab Camera của web. Hệ thống tự khởi động lại go2rtc khi luồng Xiaomi bị treo.
+
+## Dùng trên điện thoại
+
+Mở địa chỉ web của máy chủ trên điện thoại, rồi thêm vào màn hình chính để dùng như app:
+
+- **iPhone** (Safari): nút **Chia sẻ → Thêm vào MH chính**.
+- **Android** (Chrome): menu **⋮ → Thêm vào màn hình chính** (hoặc **Cài đặt ứng dụng**).
+
+Chrome chỉ cài thành app đầy đủ khi web chạy qua **https** (xem [Xem từ xa](#xem-từ-xa)). Qua `http://` trong nhà thì vẫn xem được bình thường, biểu tượng trên màn hình chính chỉ mở trình duyệt.
+
+## Android TV
+
+Có hai cách:
+
+- **Trình duyệt trên tivi**: mở địa chỉ web, trang tự nhận ra tivi và chuyển sang chế độ dùng remote. Không tự nhận thì thêm `?tv=1` vào cuối địa chỉ.
+- **App Android TV** (thư mục `android-tv/`, Android 6 trở lên): ngoài các trang như trên web còn thu nhỏ camera vào góc màn hình khi xem kênh khác, và hiện ô báo ở góc khi có cảnh báo. App chưa có bản dựng sẵn, bạn tự dựng bằng Android SDK và JDK 17:
+
+  ```bash
+  cd android-tv && ./gradlew assembleRelease
+  ```
+
+  Chép file APK trong `app/build/outputs/apk/release/` sang tivi rồi cài. Lần mở đầu tiên, app hỏi địa chỉ IP và cổng của máy chủ, ví dụ `192.168.1.100:8080`.
 
 ## Telegram
 

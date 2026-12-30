@@ -896,7 +896,7 @@ html.tv .mainnav a { display: flex; align-items: center; }
 html.tv .page-head { min-height: 64px; padding: 6px 0 12px; }
 html.tv :is(a, button, input, select, textarea, [tabindex]):focus { outline: 2px solid var(--focus); outline-offset: 2px; box-shadow: 0 0 0 4px var(--focus-soft); }
 html.tv .chip input:focus + span { outline: 2px solid var(--focus); outline-offset: 2px; }
-html.tv .pb:not(.live-only) { max-width: calc((100vh - 322px) * 16 / 9 + 380px); }
+html.tv .pb:not(.live-only):not(.immersive) { max-width: calc((100vh - 322px) * 16 / 9 + 380px); }
 html.tv .pb:not(.immersive) .pb-list { max-height: calc(100vh - 150px); }
 html.tv .live-tile { transition: transform .12s; border-radius: 10px; }
 html.tv .live-tile:focus { outline: 3px solid var(--focus); outline-offset: -3px; box-shadow: none; transform: scale(1.01); z-index: 1; }
