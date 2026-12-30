@@ -28,6 +28,7 @@ const ICONS = {
   expand: `<path d="M9 4.5H4.5V9M15 4.5h4.5V9M9 19.5H4.5V15M15 19.5h4.5V15"/>`,
   shrink: `<path d="M4.5 9H9V4.5M19.5 9H15V4.5M4.5 15H9v4.5M19.5 15H15v4.5"/>`,
   close: `<path d="M6 6l12 12M18 6 6 18"/>`,
+  split: `<rect x="3.5" y="5" width="7.3" height="14" rx="1.6"/><rect x="13.2" y="5" width="7.3" height="14" rx="1.6"/>`,
   left: `<path d="M14.5 5.5 8 12l6.5 6.5"/>`,
   right: `<path d="M9.5 5.5 16 12l-6.5 6.5"/>`,
   down: `<path d="m7 10 5 5 5-5"/>`,
@@ -182,7 +183,7 @@ if (TV) {
   }, true);
   // thẻ ảnh (Biển số, Cảnh báo): OK trên remote = bấm vào thẻ
   window.addEventListener("keydown", (e) => {
-    if ((e.key === "Enter" || e.key === " ") && e.target.matches?.(".card[tabindex], .chip input")) { e.preventDefault(); e.target.click(); }
+    if ((e.key === "Enter" || e.key === " ") && e.target.matches?.(".card[tabindex], .pb-screen[tabindex], .chip input")) { e.preventDefault(); e.target.click(); }
   });
   window.addEventListener("keydown", (e) => {
     if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
@@ -1983,6 +1984,8 @@ async function viewPlayback() {
   let selecting = false;               // admin đang chọn video để xoá
   const picked = new Set();            // tên file đã chọn
   let live = null, liveTimer = null;   // đang xem trực tiếp: { player }
+  let cam2 = p.cam2 !== cam && recording(cam) && recording(p.cam2) ? p.cam2 : null;  // camera phụ xem cùng lúc
+  let ear = 1;                         // tiếng đang nghe: 1 = camera chính, 2 = camera phụ
 
   $view.innerHTML = `
     <header class="pb-bar">
@@ -1998,6 +2001,7 @@ async function viewPlayback() {
     </header>
     <div class="pb" id="pb">
       <div class="pb-main">
+      <div class="pb-screens">
       <div class="pb-screen" id="pb-screen">
         <video class="on" playsinline muted preload="auto"></video>
         <video playsinline muted preload="auto"></video>
@@ -2005,10 +2009,21 @@ async function viewPlayback() {
         <div class="pb-clock" id="pb-clock"></div>
         <div class="pb-wait" id="pb-wait" hidden><span class="spin"></span></div>
         <div class="pb-msg" id="pb-msg"></div>
+        <div class="pb-tag" id="pb-tag"></div>
+      </div>
+      <div class="pb-screen pb-screen2" id="pb-screen2">
+        <video class="on" playsinline muted preload="auto"></video>
+        <video playsinline muted preload="auto"></video>
+        <div class="pb-wait" id="pb-wait2" hidden><span class="spin"></span></div>
+        <div class="pb-msg" id="pb-msg2"></div>
+        <div class="pb-tag" id="pb-tag2"></div>
+        <button type="button" class="pb-off2" id="pb-off2" title="Tắt camera phụ" aria-label="Tắt camera phụ">${icon("close")}</button>
+      </div>
       </div>
       <div class="pb-controls">
         <button type="button" id="pb-speed" title="Tốc độ phát">1×</button>
         <button type="button" id="pb-snap" title="Chụp ảnh khung hình" aria-label="Chụp ảnh khung hình">${icon("photo")}</button>
+        <label class="pb-duo" id="pb-duo" title="Xem cùng lúc một camera khác">${icon("split")}<select id="pb-cam2" aria-label="Camera xem cùng lúc"></select></label>
         <span class="grow"></span>
         <button type="button" id="pb-back" title="Lùi 10 giây" aria-label="Lùi 10 giây">${icon("back10")}</button>
         <button type="button" id="pb-play" class="primary" aria-label="Phát / tạm dừng">${icon("play")}</button>
@@ -2060,7 +2075,7 @@ async function viewPlayback() {
     if (text) $("pb-wait").hidden = true;
   };
   // phút đã chuyển lên S3: máy chủ tải về, giải mã rồi mới phát (chậm hơn vài giây lúc mở)
-  const fileUrl = (s) => `/rec/${encodeURIComponent(cam)}/${date}/${s.s3 ? "s3/" : ""}${s.f}`;
+  const fileUrl = (s, id = cam) => `/rec/${encodeURIComponent(id)}/${date}/${s.s3 ? "s3/" : ""}${s.f}`;
   const thumbUrl = (s) => `/rec/${encodeURIComponent(cam)}/${date}/${s.f.slice(0, -4)}.jpg`;
   const hourOf = (s) => new Date(s.t * 1000).getHours();
 
@@ -2261,7 +2276,8 @@ async function viewPlayback() {
     listHour = null;
     selecting = false;
     picked.clear();
-    setParams("#/playback", { camera: cam, date });
+    setParams("#/playback", { camera: cam, date, cam2 });
+    loadDuo();
     $("pb-date").innerHTML = dayButton(date);
     $("pb-next").disabled = isToday();
     renderList();
@@ -2344,8 +2360,8 @@ async function viewPlayback() {
     $("pb-dl").href = fileUrl(segs[i]);
     $("pb-dl").download = `${cam}_${date}_${segs[i].f}`;
   }
-  const hasTime = (t) => {
-    const b = video.buffered;
+  const hasTime = (t, v = video) => {
+    const b = v.buffered;
     for (let i = 0; i < b.length; i++) if (t >= b.start(i) && t < b.end(i) - 0.1) return true;
     return false;
   };
@@ -2432,12 +2448,12 @@ async function viewPlayback() {
       }
     }
   }
-  async function append(sb, data) {
+  async function append(sb, data, v = video) {
     for (let i = 0; ; i++) {
       await sbDone(sb);
       try { sb.appendBuffer(data); break; } catch (e) {
         if (e.name !== "QuotaExceededError" || i > 20) throw e;
-        const b = sb.buffered, to = video.currentTime - 10;  // hết chỗ: bỏ phần đã xem, chưa có gì để bỏ thì chờ xem bớt
+        const b = sb.buffered, to = v.currentTime - 10;  // hết chỗ: bỏ phần đã xem, chưa có gì để bỏ thì chờ xem bớt
         if (b.length && b.start(0) < to) sb.remove(0, to); else await sleep(2000);
       }
     }
@@ -2462,6 +2478,272 @@ async function viewPlayback() {
     pos = segs[i].t + t - m.at;
     return true;
   }
+
+  // ---- xem cùng lúc camera phụ ----
+  // Camera chính giữ nhịp: thanh thời gian, danh sách, nút bấm đều của nó. Video phụ chỉ bám theo giờ đang xem của camera
+  // chính: 4 lần mỗi giây tính lại phải ở file nào, giây nào; lệch nhiều thì nhảy tới, lệch ít thì chạy nhanh / chậm hơn
+  // một chút cho khớp. Camera chính dừng (tạm dừng, chờ tải, đang kéo) thì video phụ cũng đứng chờ.
+  const duo = () => !!cam2 && !live;
+  const vids2 = [...$("pb-screen2").querySelectorAll("video")];
+  // segs: null = chưa có danh sách; f: file đang mở; at: lần nhảy gần nhất; cost: một lần nhảy mất bao lâu (giây)
+  const freshDuo = () => ({ v: vids2[0], segs: null, f: null, bad: null, at: 0, cost: 0.3, asked: 0, slow: 0, tap: false, adj: false });
+  let B = freshDuo(), N = null;  // N = nguồn nối các phút của video phụ (trình duyệt nhúng trên iPhone, như M)
+  let duoChain = chain;
+  const beat = { t: 0, at: 0, seen: 0 };  // camera chính nhích lần cuối lúc nào
+  const duoMsg = (text) => {
+    $("pb-msg2").textContent = text;
+    $("pb-msg2").classList.toggle("show", !!text);
+    if (text) $("pb-wait2").hidden = true;
+  };
+  const mainNow = () => {
+    if (waitingLive || cur < 0) return pos;
+    if (M) {
+      const t = video.currentTime, m = M.want == null && M.map.find((x) => t >= x.at && t < x.at + x.d);
+      const s = m && segs.find((x) => x.f === m.f);
+      return s ? s.t + t - m.at : pos;
+    }
+    return swap || pendingOffset != null || video.readyState < 1 ? pos : segs[cur].t + video.currentTime;
+  };
+  function fillDuo() {  // các camera chọn được làm camera phụ
+    const list = cameras.filter((c) => c.record_enabled && c.id !== cam);
+    $("pb-cam2").innerHTML = `<option value="">Chỉ một camera</option>${list.map((c) => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join("")}`;
+    showDuo();
+  }
+  function showDuo() {
+    const on = duo(), name = (id) => esc(cameras.find((c) => c.id === id)?.name || id);
+    $("pb").classList.toggle("dual", on);
+    $("pb-duo").hidden = !!live || !recording(cam) || $("pb-cam2").options.length < 2;
+    $("pb-duo").classList.toggle("on", on);
+    $("pb-cam2").value = cam2 || "";
+    if (TV) for (const id of ["pb-screen", "pb-screen2"]) on ? ($(id).tabIndex = 0) : $(id).removeAttribute("tabindex");  // chọn được bằng remote
+    if (!on) return;
+    for (const [n, id, tag, box] of [[1, cam, "pb-tag", "pb-screen"], [2, cam2, "pb-tag2", "pb-screen2"]]) {
+      const heard = !muted && ear === n;
+      $(tag).innerHTML = `${icon(heard ? "sound" : "mute")}<span>${name(id)}</span>`;
+      $(box).classList.toggle("heard", heard);
+      $(box).title = heard ? "" : "Bấm để nghe tiếng camera này";
+    }
+  }
+  function clearDuo() {
+    if (N) { N.gen++; N.ctl?.abort(); N = null; }
+    for (const v of vids2) {
+      v.pause();
+      delete v.dataset.url;
+      v.srcObject = null;
+      v.removeAttribute("src");
+      v.load();
+      v.classList.toggle("on", v === vids2[0]);
+    }
+    B = freshDuo();
+  }
+  function setDuo(id) {
+    const had = cam2;
+    clearDuo();
+    duoMsg("");
+    cam2 = id || null;
+    if (!cam2) ear = 1;
+    setParams("#/playback", { camera: cam, date, cam2 });
+    setMuted(muted);
+    loadDuo();
+    if (cam2 && !had) toast("Bấm vào hình nào để nghe tiếng camera đó.");
+  }
+  // nghe tiếng của hình vừa bấm; false = đang nghe hình đó rồi
+  function listen(n) {
+    if (!duo() || (ear === n && !muted)) return false;
+    ear = n;
+    setMuted(false);
+    try { localStorage.setItem("pbSound", "1"); } catch {}
+    return true;
+  }
+  async function loadDuo(again = false) {  // again: chỉ hỏi thêm phút mới, không đụng tới đoạn đang phát
+    if (!cam2) return;
+    const id = cam2, day = date;
+    if (!again) { B.segs = null; B.f = B.bad = null; }
+    const list = await api(`/api/recordings/${encodeURIComponent(id)}/${day}`, { quiet: true }).catch(() => (again ? null : []));
+    if (list && cam2 === id && date === day) { B.segs = list; syncDuo(); }
+  }
+  function openDuo(s, off) {
+    B.f = s.f;
+    B.adj = false;
+    duoMsg("");
+    if (duoChain) {
+      if (!N || (N.loading !== s.f && !N.map.some((m) => m.f === s.f))) feedDuo(s, off);
+      return;
+    }
+    const url = fileUrl(s, cam2), w = vids2[0] === B.v ? vids2[1] : vids2[0];
+    if (w.dataset.url === url && !w.error && w.readyState >= 2) {  // thẻ ẩn đã tải sẵn phút này
+      B.v.pause();
+      B.v.classList.remove("on");
+      w.classList.add("on");
+      B.v = w;
+    } else load(B.v, url);
+  }
+  function playDuo() {
+    const v = B.v;
+    if (!v.paused || B.tap) return;
+    const refused = (e) => {
+      if (e.name !== "NotAllowedError" || v !== B.v || !duo()) return;
+      B.tap = true;
+      duoMsg("Chạm vào đây để xem");
+    };
+    v.play().catch((e) => {
+      if (e.name !== "NotAllowedError" || v.muted) return refused(e);
+      setMuted(true);
+      v.play().catch(refused);
+    });
+  }
+  function syncDuo() {
+    if (!document.body.contains(video)) return clearInterval(duoTimer);
+    if (!duo() || drag) return;
+    const t = mainNow(), now = performance.now(), v0 = B.v;
+    if (!B.segs || t == null) return void ($("pb-wait2").hidden = !!B.segs);
+    // camera chính có đang thật sự chạy không (nhảy cóc là do tua, không tính)
+    const step = t - beat.t;
+    if (step) {
+      beat.at = step > 0 && step < ((now - beat.seen) / 1000 + 0.3) * speed * 1.5 ? now : -1e4;
+      beat.t = t;
+      beat.seen = now;
+    }
+    const wants = !video.paused || !!swap?.play, run = wants && now - beat.at < 700;
+    const s = B.segs.find((x) => t >= x.t && t < x.t + x.d);
+    if (!s) {
+      const last = B.segs[B.segs.length - 1], past = !last || t >= last.t + last.d;
+      v0.pause();
+      duoMsg(past && ongoing() && Date.now() / 1000 - t < 240 ? "Đang chờ đoạn video mới…"
+        : B.segs.length ? "Camera này không có video lúc này" : "Camera này không có video ngày này");
+      if (past && ongoing() && now - B.asked > 5000) { B.asked = now; loadDuo(true); }
+      return;
+    }
+    if (B.bad === s.f) return;
+    if (B.f !== s.f) openDuo(s, t - s.t);
+    else if (!B.tap && $("pb-msg2").textContent) duoMsg("");
+    const v = B.v;
+    const wait = (on) => {
+      if (!on || B.tap) { B.slow = 0; $("pb-wait2").hidden = true; return; }
+      B.slow ||= now;
+      if (now - B.slow > 400) $("pb-wait2").hidden = false;
+    };
+    let base = 0, len = v.duration;
+    if (N) {
+      const m = N.map.find((x) => x.f === s.f), b = v.buffered;
+      const at = m && m.at + Math.min(t - s.t, m.d - 0.15);
+      if (!m || !hasTime(at, v)) {
+        const tail = m && b.length ? b.end(b.length - 1) : N.start;
+        // phần cần xem chưa có: đang tải tới thì chờ, không thì tải từ đó
+        if (N.loading !== s.f || (m && (at < tail - 0.5 || at > tail + 30))) feedDuo(s, t - s.t);
+        if (wants) playDuo();
+        return wait(true);
+      }
+      base = m.at;
+      len = m.d;
+    } else if (v.readyState < 1) {
+      if (wants) playDuo();
+      return wait(true);
+    }
+    if (t - s.t > len - 0.1) return void v.pause();  // file ngắn hơn khoảng giờ của nó
+    const to = base + t - s.t, off = v.currentTime - to, k = Math.max(1, speed / 2);
+    // lần nhảy trước bị kẹt (đích của nó đã bị thay bằng phần khác, hoặc chờ quá lâu) thì nhảy lại
+    const stuck = v.seeking && ((N && !hasTime(v.currentTime, v)) || now - B.at > 6000);
+    if (Math.abs(off) > (run ? 0.8 * k : 0.12) && (!v.seeking || stuck) && now - B.at > (run ? 1200 : 300)) {
+      B.at = now;
+      v.currentTime = Math.min(base + len - 0.15, to + (run ? B.cost * speed : 0));  // đón trước: nhảy xong thì vừa khớp
+    }
+    if (v.readyState < 2 ? wants : run) playDuo();
+    else if (!v.paused) v.pause();
+    B.adj = run && Math.abs(off) > (B.adj ? 0.04 : 0.12) * k;
+    const rate = Math.min(16, speed * (B.adj ? Math.min(1.25, Math.max(0.8, 1 - (off / k) * 0.5)) : 1));
+    if (Math.abs(v.playbackRate - rate) > 0.02) v.playbackRate = rate;
+    wait(wants && v.readyState < 3);
+    if (!N && run && v.duration - v.currentTime < 20 * k) {  // tải sẵn phút kế vào thẻ ẩn
+      const n = B.segs[B.segs.indexOf(s) + 1], w = vids2[0] === v ? vids2[1] : vids2[0];
+      if (n) load(w, fileUrl(n, cam2));
+    }
+  }
+  // trình duyệt nhúng trên iPhone: nối các phút của camera phụ vào một thẻ (như feedChain, nhưng không tự sang ngày hay báo
+  // hết: syncDuo lo). Mỗi lần gọi là bắt đầu lại từ phút s, giây off.
+  async function feedDuo(s, off) {
+    const v = B.v;
+    if (!N) {
+      N = { ms: new window.ManagedMediaSource(), sb: null, gen: 0, map: [], at: 0, start: 0, loading: null, ctl: null };
+      v.disableRemotePlayback = true;
+      v.dataset.url = "chain";
+      v.srcObject = N.ms;
+    }
+    const L = N, gen = ++L.gen, day = date, id = cam2;
+    const on = () => N === L && L.gen === gen && document.body.contains(video);
+    L.ctl?.abort();
+    L.map = [];
+    L.at = Math.ceil(L.at) + 100;
+    L.start = L.at + off;
+    L.loading = s.f;
+    let first = true, tries = 0;
+    if (L.ms.readyState !== "open") await new Promise((ok) => L.ms.addEventListener("sourceopen", ok, { once: true }));
+    while (on()) {
+      try {
+        L.ctl = new AbortController();
+        const r = await fetch(`/rec/${encodeURIComponent(id)}/${day}/part/${s.f}?start=${first ? off.toFixed(2) : 0}`, { signal: L.ctl.signal });
+        if (!on()) return;
+        if (!r.ok) throw new Error(`http ${r.status}`);
+        const mime = r.headers.get("X-Mime");
+        if (!L.sb) { L.sb = L.ms.addSourceBuffer(mime); L.mime = mime; }
+        const sb = L.sb;
+        await sbDone(sb);
+        if (!on()) return;
+        sb.abort();
+        if (first && sb.buffered.length) { sb.remove(0, Infinity); await sbDone(sb); }
+        if (L.mime !== mime) { sb.changeType(mime); L.mime = mime; }
+        if (!on()) return;
+        const at = L.at, m = { f: s.f, at, d: +r.headers.get("X-Dur") || s.d };
+        sb.timestampOffset = at;
+        L.map.push(m);
+        const rd = r.body.getReader();
+        for (;;) {
+          const { done, value } = await rd.read();
+          if (!on()) return;
+          if (done) break;
+          await append(sb, value, v);
+          if (!on()) return;
+        }
+        const b = sb.buffered;
+        L.at = b.length ? Math.min(at + m.d, b.end(b.length - 1)) : at + m.d;
+        m.d = L.at - at;
+        first = false;
+        tries = 0;
+      } catch {
+        if (!on()) return;
+        if (L.map[L.map.length - 1]?.f === s.f) L.map.pop();
+        if (++tries > 4) { B.bad = s.f; duoMsg("Không tải được đoạn video này."); return; }
+        await sleep(1500);
+        continue;
+      }
+      L.loading = null;
+      for (;;) {  // gần tới cuối thì nối phút liền sau
+        if (!on()) return;
+        const n = L.at - v.currentTime < 40 * Math.max(1, speed) && B.segs?.find((x) => Math.abs(x.t - s.t - s.d) < 2);
+        if (n) { s = n; break; }
+        await sleep(700);
+      }
+      L.loading = s.f;
+    }
+  }
+  for (const v of vids2) {
+    v.onseeked = () => { if (v === B.v && B.at) B.cost = Math.min(1.5, B.cost * 0.6 + ((performance.now() - B.at) / 1000) * 0.4); };
+    v.onerror = () => {
+      if (!v.dataset.url || v !== B.v) return;
+      if (N) {  // không nối được: phát từng file
+        clearDuo();
+        duoChain = false;
+        setMuted(muted);
+        return void loadDuo();
+      }
+      B.bad = B.f;
+      duoMsg("Không tải được đoạn video này.");
+    };
+  }
+  for (const v of vids) for (const ev of ["play", "pause", "seeked"]) v.addEventListener(ev, () => { if (v === video) syncDuo(); });
+  $("pb-cam2").onchange = (e) => { setDuo(e.target.value); if (!TV) e.target.blur(); };
+  $("pb-off2").onclick = (e) => { e.stopPropagation(); setDuo(null); };
+  const duoTimer = setInterval(syncDuo, 250);
 
   const load = (v, url) => {
     if (v.dataset.url === url && !v.error) return;
@@ -2489,7 +2771,7 @@ async function viewPlayback() {
       if (play) playVideo();
       return;
     }
-    v.muted = muted;
+    v.muted = muted || ear !== 1;
     v.playbackRate = v.defaultPlaybackRate = speed;
     swap = { v, offset: 0, play, stage: "seek" };
     swapSeek();
@@ -2535,7 +2817,7 @@ async function viewPlayback() {
     if (!n || swap || video.webkitDisplayingFullscreen || video.duration - video.currentTime > 20) return;
     const v = spare();
     if (v.dataset.url !== fileUrl(n)) {
-      v.muted = muted;
+      v.muted = muted || ear !== 1;
       load(v, fileUrl(n));
     }
   }
@@ -2560,8 +2842,11 @@ async function viewPlayback() {
   }
   function setMuted(m) {
     muted = m;
-    for (const v of [...vids, liveV]) v.muted = m;
+    for (const v of vids) v.muted = m || ear !== 1;
+    for (const v of vids2) v.muted = m || ear !== 2;
+    liveV.muted = m;
     setIcon($("pb-mute"), m ? "mute" : "sound");
+    showDuo();
   }
   const syncPlayBtn = () => { setIcon($("pb-play"), shown().paused ? "play" : "pause"); };
 
@@ -2656,7 +2941,7 @@ async function viewPlayback() {
   // iPhone chỉ cho thẻ video phát có tiếng sau khi người dùng chạm vào chính thẻ đó (gọi play() trong lúc chạm):
   // lần chạm đầu tiên vào trang xem lại thì "mở khoá" cả 2 thẻ để lúc tự chuyển phút vẫn có tiếng
   $view.querySelector(".pb").addEventListener("click", () => {
-    for (const v of [...vids, liveV]) {
+    for (const v of [...vids, liveV, ...(duo() ? vids2 : [])]) {
       if (v.dataset.unlocked || !v.paused || (swap && swap.v === v)) continue;
       v.dataset.unlocked = "1";
       v.play().catch(() => {});
@@ -2713,6 +2998,7 @@ async function viewPlayback() {
     try { localStorage.setItem("pbSound", muted ? "0" : "1"); } catch {}
   };
   try { if (localStorage.getItem("pbSound") === "1") setMuted(false); } catch {}
+  fillDuo();
   // Toàn màn hình kiểu app camera: video phủ màn hình, nút và thanh thời gian nổi bên trên nên vẫn tua được
   // (trình phát toàn màn hình của iOS thì mất thanh thời gian). Chạm vào video để ẩn / hiện nút.
   // Điện thoại xoay ngang thì tự vào chế độ này, xoay dọc lại thì thoát (nếu vào do xoay).
@@ -2736,7 +3022,11 @@ async function viewPlayback() {
     requestAnimationFrame(draw);
   };
   $("pb-full").onclick = () => setFull(!isFull());
-  $("pb-screen").onclick = () => { if (needTap && !live) playVideo(); else if (isFull()) pb.classList.toggle("bare"); };
+  $("pb-screen").onclick = () => { if (needTap && !live) playVideo(); else if (!listen(1) && isFull()) pb.classList.toggle("bare"); };
+  $("pb-screen2").onclick = () => {
+    if (B.tap) { B.tap = false; duoMsg(""); playDuo(); }
+    else if (!listen(2) && isFull()) pb.classList.toggle("bare");
+  };
   const onFsChange = () => {
     if (!document.body.contains(video)) return document.removeEventListener("fullscreenchange", onFsChange);
     if (!document.fullscreenElement && isFull() && !autoFull) setFull(false);  // thoát bằng Esc / nút của máy
@@ -2796,7 +3086,10 @@ async function viewPlayback() {
     seek(isToday() ? segs[segs.length - 1].t : segs[0].t, true);
   };
   $("pb-cam").onchange = async (e) => {
+    const was = cam;
     cam = e.target.value;
+    if (cam === cam2) setDuo(was);  // chọn đúng camera phụ làm camera chính: đổi chỗ hai camera
+    fillDuo();
     if (!live && recording(cam)) return changeDay(date);
     await loadDay();
     startLive();
@@ -2909,6 +3202,8 @@ async function viewPlayback() {
     waitingLive = false;
     if (!isToday()) { date = isoDate(new Date()); await loadDay(); }
     const L = live = {};
+    for (const v of vids2) v.pause();
+    showDuo();
     $("pb-screen").classList.add("live");
     $("pb-live").classList.add("on");
     for (const id of ["pb-back", "pb-fwd", "pb-speed"]) $(id).disabled = true;
@@ -2945,9 +3240,10 @@ async function viewPlayback() {
     if (cur >= 0) $("pb-dl").href = fileUrl(segs[cur]);
     showMsg("");
     syncPlayBtn();
+    showDuo();
   }
   liveV.onplay = liveV.onpause = () => { if (live) syncPlayBtn(); };
-  leavePage = () => { stopLive(); stopChain(); };  // chuyển trang: ngắt luồng trực tiếp (và micro) ngay
+  leavePage = () => { stopLive(); stopChain(); clearInterval(duoTimer); clearDuo(); };  // chuyển trang: ngắt luồng trực tiếp (và micro) ngay
 
   // ---- nói qua loa camera (khi xem trực tiếp camera có loa) ----
   // Bấm 🎙 để bật micro, bấm lần nữa để tắt. Trong lúc nói thì tắt tiếng camera trên web, không thì tiếng từ loa

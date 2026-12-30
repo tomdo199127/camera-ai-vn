@@ -552,6 +552,19 @@ dialog.viewer::backdrop { background: #000; }
 .pb-screen video.on { opacity: 1; pointer-events: auto; }
 .pb-screen.live video.on { opacity: 0; pointer-events: none; }
 .pb-screen.live .pb-live-v { opacity: 1; pointer-events: auto; }
+/* xem cùng lúc hai camera: hình chính và hình phụ cùng cỡ; viền xanh = đang nghe tiếng camera đó */
+.pb-screens { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.pb:not(.dual) :is(.pb-screen2, .pb-tag) { display: none; }
+.pb.dual .pb-screen { cursor: pointer; }
+.pb.dual .pb-screen.heard::after { content: ""; position: absolute; inset: 0; border: 2px solid var(--focus); border-radius: inherit; pointer-events: none; }
+/* góc dưới: góc trên bên trái là dòng ngày giờ camera tự in lên hình */
+.pb-tag { position: absolute; left: 12px; bottom: 12px; display: flex; align-items: center; gap: 5px; max-width: calc(100% - 24px); padding: 3px 10px 3px 7px; border-radius: 99px; pointer-events: none; background: rgba(0, 0, 0, .55); color: #fff; font-size: 13px; font-weight: 550; }
+.pb-tag span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pb-tag .ic { flex: none; width: 17px; height: 17px; }
+.pb-screen.heard .pb-tag .ic { color: var(--focus); }
+.pb-off2 { position: absolute; top: 8px; right: 8px; width: 32px; min-height: 32px; padding: 0; border-radius: 50%; background: rgba(0, 0, 0, .55); }
+.pb-off2:hover { background: rgba(0, 0, 0, .8); }
+.pb-off2 .ic { width: 18px; height: 18px; color: #fff; }
 .pb-clock { position: absolute; right: 12px; top: 12px; padding: 3px 10px; border-radius: 99px; pointer-events: none; background: rgba(0, 0, 0, .55); color: #fff; font-size: 13px; font-weight: 550; font-variant-numeric: tabular-nums; }
 .pb-clock.live::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: var(--live); vertical-align: 1px; }
 .pb-msg { position: absolute; inset: 0; display: none; place-items: center; padding: 20px; background: rgba(0, 0, 0, .6); color: #fff; text-align: center; }
@@ -559,13 +572,25 @@ dialog.viewer::backdrop { background: #000; }
 .pb-wait { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
 .pb-wait[hidden] { display: none; }
 .pb-wait .spin { width: 42px; height: 42px; border-color: rgba(255, 255, 255, .25); border-top-color: #fff; }
-.pb-controls { display: flex; gap: 6px; align-items: center; }
+/* --cb: cạnh một nút; nút phát, biểu tượng, chữ, góc bo đều tính theo nó nên thu nhỏ cùng tỉ lệ và không bị bóp méo */
+.pb-controls { --cb: 42px; --cb-play: calc(var(--cb) * 1.2); display: flex; gap: 6px; align-items: center; }
 .pb-controls .grow { flex: 1; }
-.pb-controls button { min-width: 42px; min-height: 42px; padding: 0 9px; background: transparent; border-color: var(--accent-line); font-variant-numeric: tabular-nums; }
+.pb-controls > :not(.grow) { flex: none; }
+.pb-controls > a { display: flex; }
+.pb-controls button { position: relative; min-width: var(--cb); height: var(--cb); min-height: 0; padding: 0; border-radius: calc(var(--cb) * .26); font-size: calc(var(--cb) * .37); background: transparent; border-color: var(--accent-line); font-variant-numeric: tabular-nums; }
 .pb-controls button:is(.primary, .on), .pb.immersive .pb-controls button { border-color: transparent; }
 .pb-controls button:hover { background: var(--surface-2); }
-.pb-controls .ic { width: 23px; height: 23px; }
-.pb-controls #pb-play { width: 50px; height: 50px; padding: 0; border-radius: 50%; background: var(--solid); color: var(--solid-text); }
+/* nút chọn camera phụ: ô chọn trong suốt phủ lên nút để dùng bảng chọn có sẵn của máy */
+.pb-duo { position: relative; display: grid; place-items: center; width: var(--cb); height: var(--cb); border: 1px solid var(--accent-line); border-radius: calc(var(--cb) * .26); cursor: pointer; }
+.pb-duo[hidden] { display: none; }
+.pb-duo .ic { color: var(--accent); }
+.pb-duo:hover { background: var(--surface-2); }
+.pb-duo.on { border-color: transparent; background: var(--accent-soft); }
+.pb-duo:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
+.pb-duo select { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; padding: 0; opacity: 0; font-size: 16px; cursor: pointer; }
+.pb-duo option { background: var(--surface); color: var(--text); }
+.pb-controls .ic { width: calc(var(--cb) * .55); height: calc(var(--cb) * .55); }
+.pb-controls #pb-play { width: var(--cb-play); height: var(--cb-play); padding: 0; border-radius: 50%; background: var(--solid); color: var(--solid-text); }
 .pb-talk.wait { opacity: .6; }
 .pb-controls .pb-talk.on, .pb.immersive .pb-controls .pb-talk.on { background: var(--live); color: #fff; animation: talk-pulse 1.4s ease-in-out infinite; }
 @keyframes talk-pulse { 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--live) 30%, transparent); } }
@@ -612,6 +637,14 @@ dialog.viewer::backdrop { background: #000; }
   .pb-list .pb-selbar { top: 0; }
   .pb-list-head { position: sticky; top: 0; z-index: 2; background: var(--bg); }
 }
+/* màn hình ngang đủ rộng: hai hình cạnh nhau, danh sách giờ xuống dưới để hình được to */
+@media (min-width: 761px) and (orientation: landscape), (min-width: 1100px) {
+  .pb.dual .pb-screens { grid-template-columns: 1fr 1fr; }
+  .pb.dual:not(.immersive), html.tv .pb.dual:not(.immersive):not(.live-only) { grid-template-columns: minmax(0, 1fr); max-width: calc((100vh - 250px) * 32 / 9); }
+  .pb.dual:not(.immersive) .pb-list, html.tv .pb.dual:not(.immersive) .pb-list { max-height: none; overflow: visible; padding: 0; margin: 0; }
+  .pb.dual .pb-list .pb-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+  .pb.dual .pb-list-head { position: static; }
+}
 /* Xem lại toàn màn hình (bấm nút hoặc xoay ngang điện thoại): video phủ màn hình, nút + thanh thời gian nổi bên trên */
 html.pb-lock, html.pb-lock body { overflow: hidden; }
 .pb.immersive { position: fixed; inset: 0; z-index: 30; display: block; max-width: none; background: #000; }
@@ -619,17 +652,40 @@ html.pb-lock, html.pb-lock body { overflow: hidden; }
 .pb.immersive :is(.pb-norec, .pb-list) { display: none !important; }
 .pb.immersive :is(.pb-controls, .pb-timeline) { position: absolute; z-index: 2; transition: opacity .2s; }
 .pb.immersive .pb-controls {
+  --cb-play: var(--cb);
   top: calc(env(safe-area-inset-top) + 8px); right: calc(env(safe-area-inset-right) + 8px); left: calc(env(safe-area-inset-left) + 8px); justify-content: flex-end;
 }
 .pb.immersive .pb-controls .grow { display: none; }
+.pb.immersive .pb-duo { border-color: transparent; background: rgba(0, 0, 0, .5); color: #fff; }
 .pb.immersive .pb-controls button:not(.primary) { background: rgba(0, 0, 0, .5); color: #fff; }
-.pb.immersive .pb-controls #pb-play { width: 42px; height: 42px; }
 .pb.immersive .pb-timeline {
   bottom: calc(env(safe-area-inset-bottom) + 8px); left: calc(env(safe-area-inset-left) + 8px); right: calc(env(safe-area-inset-right) + 8px); opacity: .92;
 }
 .pb.immersive .pb-clock { top: auto; right: auto; bottom: calc(env(safe-area-inset-bottom) + 74px); left: calc(env(safe-area-inset-left) + 12px); }
 .pb.immersive.bare :is(.pb-controls, .pb-timeline) { opacity: 0; pointer-events: none; }
 .pb.immersive.bare .pb-clock { bottom: calc(env(safe-area-inset-bottom) + 12px); }
+/* hai camera toàn màn hình: ngang thì cạnh nhau, dọc thì chồng lên nhau sát mép giữa; tên và giờ nằm trên hình */
+.pb.immersive.dual .pb-screens { position: absolute; inset: 0; gap: 4px; }
+.pb.immersive.dual .pb-screen { position: relative; inset: auto; height: auto; min-height: 0; }
+.pb.immersive.dual .pb-screen.heard::after { display: none; }
+.pb.immersive.dual .pb-off2 { display: none; }
+.pb.immersive.dual .pb-duo { background: rgba(0, 0, 0, .5); }
+.pb.immersive.dual .pb-duo.on { background: var(--accent-soft); }
+@media (orientation: portrait) {
+  .pb.immersive.dual .pb-screens { grid-template-columns: minmax(0, 1fr); grid-template-rows: 1fr 1fr; }
+  .pb.immersive.dual #pb-screen video { object-position: bottom; }
+  .pb.immersive.dual #pb-screen2 video { object-position: top; }
+  .pb.immersive.dual .pb-tag { max-width: calc(100% - 200px); }
+  .pb.immersive.dual #pb-screen2 .pb-tag { top: calc(56.25vw - 38px); bottom: auto; }
+  .pb.immersive.dual .pb-clock { left: auto; right: 12px; bottom: 10px; }
+}
+@media (orientation: landscape) {
+  /* mép trên của hình 16:9 rộng nửa màn hình, nhưng không nằm dưới hàng nút */
+  .pb.immersive.dual { --edge: max(calc(env(safe-area-inset-top) + 58px), calc(50vh - 14vw + 10px)); }
+  .pb.immersive.dual .pb-screens { grid-template-columns: 1fr 1fr; }
+  .pb.immersive.dual .pb-tag { top: min(calc(50vh + 14vw - 38px), calc(100vh - env(safe-area-inset-bottom) - 104px)); bottom: auto; }
+  .pb.immersive.dual .pb-clock { top: var(--edge); bottom: auto; left: auto; right: 12px; }
+}
 /* camera không ghi hình: chỉ màn hình trực tiếp */
 .pb-norec { display: none; }
 .pb.live-only .pb-norec { display: block; }
@@ -767,11 +823,19 @@ html.live-fit .live-grid[style*="grid-template-columns"] .live-tile { width: 100
   #pb-list-title { scroll-margin-top: calc(var(--head) + 8px); }
   .pb { gap: 14px; }
   .pb-main { gap: 8px; }
+  .pb-screens { gap: 3px; }
   .pb-screen { margin: 0 calc(-1 * var(--pad)); border-radius: 0; }
   .pb.immersive .pb-screen { margin: 0; }
-  .pb-controls { gap: 4px; margin: 0 -8px; }
-  .pb.immersive .pb-controls { gap: 6px; margin: 0; }
-  .pb-controls button { min-width: 37px; padding: 0 5px; }
+  /* hai hình chồng nhau: thấp bớt nếu cần để nút và thanh thời gian vẫn nằm trên menu dưới cùng */
+  .pb.dual:not(.immersive) .pb-screen { aspect-ratio: auto; height: 56.25vw; }
+  @supports (height: 1dvh) {
+    .pb.dual:not(.immersive) .pb-screen { height: clamp(130px, calc((100dvh - var(--head) - env(safe-area-inset-bottom) - 188px) / 2), 56.25vw); }
+  }
+  /* đủ 8 nút + nút phát (1,2) + 10 khe 4px trong một hàng; vùng chạm rộng hơn hình vẽ */
+  .pb-controls { --cb: clamp(26px, (100vw - 2 * var(--pad) - 40px) / 9.2, 40px); gap: 4px; }
+  .pb.immersive .pb-controls { --cb: clamp(26px, (100vw - 16px - 48px) / 9, 40px); gap: 6px; }
+  .pb-duo select { inset: -5px -2px; width: calc(100% + 4px); height: calc(100% + 10px); }
+  .pb-controls button::after { content: ""; position: absolute; inset: -5px -2px; }
   .pb-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 8px; }
 
   .tabbar {
@@ -816,6 +880,8 @@ html.live-fit .live-grid[style*="grid-template-columns"] .live-tile { width: 100
 html.tv body { font-size: 17px; }
 html.tv button, html.tv .btn, html.tv .mainnav a { min-height: 44px; }
 html.tv .icon-btn { width: 44px; }
+html.tv .pb-controls { --cb: 44px; }
+html.tv .pb-off2 { width: 44px; }
 html.tv .mainnav a { display: flex; align-items: center; }
 /* tivi Android: trang chỉ rộng 960 x 540 điểm, thanh trên phải gọn để chừa chỗ cho hình */
 @media (max-height: 640px) {
